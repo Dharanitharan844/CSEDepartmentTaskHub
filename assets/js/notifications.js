@@ -12,7 +12,7 @@
 
 document.addEventListener('DOMContentLoaded', () => {
   initNotificationBell();
-  
+
   // If we are on the full notifications page, initialize the full view
   if (document.getElementById('notifications-full-container')) {
     initNotificationsPage();
@@ -163,7 +163,7 @@ function getNotificationTypeConfig(type) {
 function formatRelativeTime(isoString) {
   const date = new Date(isoString);
   const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
-  
+
   if (diffSec < 60) return 'Just now';
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
@@ -330,8 +330,8 @@ async function renderFullNotificationsList() {
 
   // Apply search query
   if (currentSearchQuery) {
-    items = items.filter(n => 
-      n.title.toLowerCase().includes(currentSearchQuery) || 
+    items = items.filter(n =>
+      n.title.toLowerCase().includes(currentSearchQuery) ||
       n.message.toLowerCase().includes(currentSearchQuery) ||
       n.sender.toLowerCase().includes(currentSearchQuery) ||
       (n.taskId && n.taskId.toLowerCase().includes(currentSearchQuery))
@@ -390,7 +390,7 @@ async function renderFullNotificationsList() {
   `).join('');
 }
 
-window.markSingleAsRead = async function(id) {
+window.markSingleAsRead = async function (id) {
   await TaskHubAPI.notifications.markAsRead(id);
   await updateNotificationBadge();
   renderFullNotificationsList();
@@ -412,8 +412,8 @@ function showToast(message, type = 'info') {
   toast.className = 'hub-toast';
 
   const iconClass = type === 'success' ? 'bi-check-circle text-success' :
-                    type === 'danger' ? 'bi-exclamation-octagon text-danger' :
-                    type === 'warning' ? 'bi-exclamation-triangle text-warning' : 'bi-info-circle text-info';
+    type === 'danger' ? 'bi-exclamation-octagon text-danger' :
+      type === 'warning' ? 'bi-exclamation-triangle text-warning' : 'bi-info-circle text-info';
 
   toast.innerHTML = `
     <i class="bi ${iconClass} fs-5"></i>
