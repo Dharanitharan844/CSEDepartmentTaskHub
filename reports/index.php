@@ -88,58 +88,69 @@
 
     <!-- 1. KPI Stats Cards Row -->
     <div class="row g-3 mb-4">
-      <div class="col-6 col-md-4 col-xl">
+      <div class="col-6 col-md-3 col-xl">
         <div class="glass-panel stat-card" style="--accent-glow: rgba(99, 102, 241, 0.2);">
           <div class="d-flex align-items-center justify-content-between mb-2">
-            <span class="stat-label">Total Tasks</span>
+            <span class="stat-label">Total Assigned</span>
             <i class="bi bi-stack text-primary fs-5"></i>
           </div>
           <div class="stat-value text-white" id="kpi-total-tasks">--</div>
-          <span class="text-muted" style="font-size: 0.75rem;">Across all semesters</span>
+          <span class="text-muted" style="font-size: 0.75rem;">Department workflows</span>
         </div>
       </div>
 
-      <div class="col-6 col-md-4 col-xl">
+      <div class="col-6 col-md-3 col-xl">
         <div class="glass-panel stat-card" style="--accent-glow: rgba(16, 185, 129, 0.2);">
           <div class="d-flex align-items-center justify-content-between mb-2">
             <span class="stat-label">Completion Rate</span>
             <i class="bi bi-check2-circle text-success fs-5"></i>
           </div>
           <div class="stat-value text-success" id="kpi-completion-rate">--%</div>
-          <span class="text-muted" style="font-size: 0.75rem;">Above target threshold</span>
+          <span class="text-muted" style="font-size: 0.75rem;">Fulfillment benchmark</span>
         </div>
       </div>
 
-      <div class="col-6 col-md-4 col-xl">
-        <div class="glass-panel stat-card" style="--accent-glow: rgba(245, 158, 11, 0.2);">
+      <div class="col-6 col-md-3 col-xl">
+        <div class="glass-panel stat-card" style="--accent-glow: rgba(16, 185, 129, 0.2);">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="stat-label">On-Time</span>
+            <i class="bi bi-check-circle-fill text-success fs-5"></i>
+          </div>
+          <div class="stat-value text-success" id="kpi-completed-on-time">--</div>
+          <span class="text-muted" style="font-size: 0.75rem;">Prior to deadline</span>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3 col-xl">
+        <div class="glass-panel stat-card" style="--accent-glow: rgba(251, 191, 36, 0.2);">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <span class="stat-label">Completed Late</span>
+            <i class="bi bi-clock-history text-warning fs-5"></i>
+          </div>
+          <div class="stat-value text-warning" id="kpi-completed-late">--</div>
+          <span class="text-muted" style="font-size: 0.75rem;">Post-deadline delivery</span>
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3 col-xl">
+        <div class="glass-panel stat-card" style="--accent-glow: rgba(14, 165, 233, 0.2);">
           <div class="d-flex align-items-center justify-content-between mb-2">
             <span class="stat-label">In Progress</span>
-            <i class="bi bi-hourglass-split text-warning fs-5"></i>
+            <i class="bi bi-hourglass-split text-info fs-5"></i>
           </div>
-          <div class="stat-value text-warning" id="kpi-in-progress">--</div>
-          <span class="text-muted" style="font-size: 0.75rem;">Active faculty assignments</span>
+          <div class="stat-value text-info" id="kpi-in-progress">--</div>
+          <span class="text-muted" style="font-size: 0.75rem;">Active tasks</span>
         </div>
       </div>
 
-      <div class="col-6 col-md-6 col-xl">
+      <div class="col-6 col-md-3 col-xl">
         <div class="glass-panel stat-card" style="--accent-glow: rgba(239, 68, 68, 0.2);">
           <div class="d-flex align-items-center justify-content-between mb-2">
-            <span class="stat-label">Overdue Tasks</span>
+            <span class="stat-label">Overdue</span>
             <i class="bi bi-exclamation-triangle text-danger fs-5"></i>
           </div>
           <div class="stat-value text-danger" id="kpi-overdue">--</div>
-          <span class="text-muted" style="font-size: 0.75rem;">Immediate follow-up required</span>
-        </div>
-      </div>
-
-      <div class="col-12 col-md-6 col-xl">
-        <div class="glass-panel stat-card" style="--accent-glow: rgba(14, 165, 233, 0.2);">
-          <div class="d-flex align-items-center justify-content-between mb-2">
-            <span class="stat-label">Avg Turnaround</span>
-            <i class="bi bi-speedometer2 text-info fs-5"></i>
-          </div>
-          <div class="stat-value text-info" id="kpi-avg-turnaround">-- Days</div>
-          <span class="text-muted" style="font-size: 0.75rem;">Average turnaround duration</span>
+          <span class="text-muted" style="font-size: 0.75rem;">Action needed</span>
         </div>
       </div>
     </div>
@@ -221,9 +232,11 @@
               <th>Faculty Member</th>
               <th>Specialization Domain</th>
               <th class="text-center">Assigned</th>
-              <th class="text-center">Completed</th>
+              <th class="text-center">On-Time</th>
+              <th class="text-center">Late</th>
               <th class="text-center">In Progress</th>
               <th class="text-center">Overdue</th>
+              <th class="text-center">Pending</th>
               <th>Completion Progress & Tier</th>
             </tr>
           </thead>

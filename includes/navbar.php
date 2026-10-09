@@ -52,11 +52,57 @@ $rootRel = ($isDashboard) ? './' : '../';
 
       <!-- Right Action Items: Bell & Role Badge -->
       <div class="d-flex align-items-center gap-3">
-        <!-- Module Role Badge -->
-        <div class="d-none d-lg-flex align-items-center gap-2 px-3 py-1 rounded-pill" style="background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.25); font-size: 0.78rem;">
-          <span class="badge bg-primary" style="font-size: 0.7rem;">Member 4</span>
-          <span class="text-muted">Notifications • Reminders • Reports</span>
+        <!-- Session User & Role Switcher (Member 1 Integration & Testing) -->
+        <?php
+        require_once dirname(__DIR__) . '/api/config.php';
+        $currUser = getCurrentUser();
+        ?>
+        <div class="dropdown">
+          <button class="btn btn-sm btn-hub-secondary dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">
+            <i class="bi bi-person-circle text-primary"></i>
+            <span class="d-none d-sm-inline text-white fw-semibold"><?php echo htmlspecialchars($currUser['name']); ?></span>
+            <span class="badge <?php echo $currUser['role'] === 'hod' ? 'bg-danger' : 'bg-primary'; ?>" style="font-size: 0.68rem;">
+              <?php echo strtoupper($currUser['role']); ?>
+            </span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow-lg" style="background: var(--bg-secondary); border: 1px solid var(--glass-border); font-size: 0.82rem; min-width: 220px;">
+            <li class="dropdown-header text-muted" style="font-size: 0.72rem; text-transform: uppercase;">Switch Role / Profile (RBAC Test)</li>
+            <li>
+              <a class="dropdown-item d-flex align-items-center justify-content-between <?php echo $currUser['id'] === 'FAC-01' ? 'active' : ''; ?>" href="#" onclick="switchTestUser('FAC-01')">
+                <span>Dr. K. Raman</span>
+                <span class="badge bg-danger" style="font-size: 0.65rem;">HOD</span>
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item d-flex align-items-center justify-content-between <?php echo $currUser['id'] === 'FAC-02' ? 'active' : ''; ?>" href="#" onclick="switchTestUser('FAC-02')">
+                <span>Dr. S. Anitha</span>
+                <span class="badge bg-primary" style="font-size: 0.65rem;">FACULTY</span>
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item d-flex align-items-center justify-content-between <?php echo $currUser['id'] === 'FAC-03' ? 'active' : ''; ?>" href="#" onclick="switchTestUser('FAC-03')">
+                <span>Prof. M. Vignesh</span>
+                <span class="badge bg-primary" style="font-size: 0.65rem;">FACULTY</span>
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item d-flex align-items-center justify-content-between <?php echo $currUser['id'] === 'FAC-04' ? 'active' : ''; ?>" href="#" onclick="switchTestUser('FAC-04')">
+                <span>Dr. P. Shalini</span>
+                <span class="badge bg-primary" style="font-size: 0.65rem;">FACULTY</span>
+              </a>
+            </li>
+          </ul>
         </div>
+
+        <script>
+        function switchTestUser(userId) {
+          fetch('<?php echo $rootRel; ?>api/auth.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: userId })
+          }).then(() => window.location.reload());
+        }
+        </script>
 
         <!-- Notification Bell with Dropdown -->
         <div class="notif-bell-container">

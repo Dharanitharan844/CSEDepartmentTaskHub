@@ -3,9 +3,9 @@
  * Member 4: Notifications, Reminders & Reports
  * 
  * Features:
- * - Summary KPI cards rendering
+ * - Summary KPI cards rendering with real database metrics
  * - Chart.js visualizations (Monthly Progress Trends & Category Breakdown)
- * - Faculty Task Performance Table with live search and filter
+ * - Faculty Task Performance Table with on-time and late completion derivations
  * - 100% Working CSV Data Export
  * - 100% Working Print-to-PDF Departmental Report Generator (zero broken buttons)
  */
@@ -62,12 +62,16 @@ async function loadSummaryKPIs() {
 
   const totalEl = document.getElementById('kpi-total-tasks');
   const rateEl = document.getElementById('kpi-completion-rate');
+  const compOnTimeEl = document.getElementById('kpi-completed-on-time');
+  const compLateEl = document.getElementById('kpi-completed-late');
   const inProgEl = document.getElementById('kpi-in-progress');
   const overdueEl = document.getElementById('kpi-overdue');
   const turnaroundEl = document.getElementById('kpi-avg-turnaround');
 
   if (totalEl) totalEl.textContent = summary.totalTasks;
   if (rateEl) rateEl.textContent = `${summary.completionRate}%`;
+  if (compOnTimeEl) compOnTimeEl.textContent = summary.completedTasks;
+  if (compLateEl) compLateEl.textContent = summary.completedLateTasks || 0;
   if (inProgEl) inProgEl.textContent = summary.inProgressTasks;
   if (overdueEl) overdueEl.textContent = summary.overdueTasks;
   if (turnaroundEl) turnaroundEl.textContent = `${summary.avgTurnaroundDays} Days`;
@@ -75,7 +79,6 @@ async function loadSummaryKPIs() {
 
 async function initCharts() {
   if (typeof Chart === 'undefined') {
-    console.warn('Chart.js is not loaded yet');
     return;
   }
 
@@ -83,7 +86,7 @@ async function initCharts() {
 
   // 1. Monthly Trends Chart
   const trendsCtx = document.getElementById('chart-monthly-trends');
-  if (trendsCtx) {
+  if (trendsCtx && chartData.trends) {
     if (monthlyTrendsChart) monthlyTrendsChart.destroy();
 
     monthlyTrendsChart = new Chart(trendsCtx, {
@@ -133,7 +136,7 @@ async function initCharts() {
 
   // 2. Category Breakdown Chart
   const categoryCtx = document.getElementById('chart-category-breakdown');
-  if (categoryCtx) {
+  if (categoryCtx && chartData.categories) {
     if (categoryChart) categoryChart.destroy();
 
     categoryChart = new Chart(categoryCtx, {
@@ -184,12 +187,12 @@ async function renderFacultyTable() {
     status: currentFacultyStatusFilter
   });
 
-  if (countEl) countEl.textContent = `${data.length} Faculty Members`;
+  if (countEl) countEl.textContent = `${data.length} Faculty Records`;
 
   if (data.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="7" class="text-center text-muted p-4">
+        <td colspan="9" class="text-center text-muted p-4">
           No faculty records found matching criteria
         </td>
       </tr>`;
@@ -213,9 +216,11 @@ async function renderFacultyTable() {
           </span>
         </td>
         <td class="text-center font-monospace">${item.assigned}</td>
-        <td class="text-center font-monospace text-success">${item.completed}</td>
-        <td class="text-center font-monospace text-warning">${item.inProgress}</td>
-        <td class="text-center font-monospace text-danger">${item.overdue}</td>
+        <td class="text-center font-monospace text-success fw-semibold">${item.completed}</td>
+        <td class="text-center font-monospace" style="color: #fbbf24;">${item.completedLate || 0}</td>
+        <td class="text-center font-monospace text-info">${item.inProgress || 0}</td>
+        <td class="text-center font-monospace text-danger fw-semibold">${item.overdue || 0}</td>
+        <td class="text-center font-monospace text-muted">${item.pending || 0}</td>
         <td style="min-width: 140px;">
           <div class="d-flex align-items-center justify-content-between mb-1">
             <span class="text-white fw-bold font-monospace" style="font-size: 0.8rem;">${item.completionRate}%</span>
@@ -255,34 +260,37 @@ async function handleExportCSV() {
     return;
   }
 
-  // Headers
+  // Headers matching business rules
   const headers = [
     'Faculty ID',
     'Faculty Name',
     'Designation',
     'Specialization',
     'Assigned Tasks',
-    'Completed Tasks',
+    'Completed (On Time)',
+    'Completed Late',
     'In Progress',
     'Overdue Tasks',
+    'Pending Tasks',
     'Completion Rate (%)',
-    'Performance Rating'
+    'Performance Tier'
   ];
 
-  // Rows
   const csvRows = [headers.join(',')];
 
   data.forEach(item => {
     const row = [
       `"${item.id}"`,
-      `"${item.name.replace(/"/g, '""')}"`,
-      `"${item.designation.replace(/"/g, '""')}"`,
-      `"${item.specialization.replace(/"/g, '""')}"`,
-      item.assigned,
-      item.completed,
-      item.inProgress,
-      item.overdue,
-      item.completionRate,
+      `"${(item.name || '').replace(/"/g, '""')}"`,
+      `"${(item.designation || '').replace(/"/g, '""')}"`,
+      `"${(item.specialization || '').replace(/"/g, '""')}"`,
+      item.assigned || 0,
+      item.completed || 0,
+      item.completedLate || 0,
+      item.inProgress || 0,
+      item.overdue || 0,
+      item.pending || 0,
+      item.completionRate || 0,
       `"${item.status}"`
     ];
     csvRows.push(row.join(','));
@@ -295,7 +303,7 @@ async function handleExportCSV() {
   const link = document.createElement('a');
   const dateStr = new Date().toISOString().slice(0, 10);
   link.setAttribute('href', url);
-  link.setAttribute('download', `CSE_Faculty_Task_Performance_Report_${dateStr}.csv`);
+  link.setAttribute('download', `CSE_Department_Faculty_Task_Performance_Report_${dateStr}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -307,7 +315,7 @@ async function handleExportCSV() {
  * Generates a clean Department Print / Save-as-PDF document
  */
 function handlePrintPDF() {
-  showToast('Opening PDF Print preview...', 'info');
+  showToast('Opening print preview for PDF generation...', 'info');
   setTimeout(() => {
     window.print();
   }, 400);

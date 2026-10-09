@@ -64,30 +64,35 @@ try {
 
         if ($action === 'mark_read') {
             $id = $input['id'] ?? '';
-            $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE id = :id AND user_id = :uid");
-            $stmt->execute([':id' => $id, ':uid' => $user['id']]);
+            $now = date('Y-m-d H:i:s');
+            $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1, read_at = :read_at WHERE id = :id AND user_id = :uid");
+            $stmt->execute([':read_at' => $now, ':id' => $id, ':uid' => $user['id']]);
             sendJsonResponse(['success' => true]);
         }
 
         if ($action === 'mark_all_read') {
-            $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1 WHERE user_id = :uid");
-            $stmt->execute([':uid' => $user['id']]);
+            $now = date('Y-m-d H:i:s');
+            $stmt = $pdo->prepare("UPDATE notifications SET is_read = 1, read_at = :read_at WHERE user_id = :uid");
+            $stmt->execute([':read_at' => $now, ':uid' => $user['id']]);
             sendJsonResponse(['success' => true]);
         }
 
         if ($action === 'create') {
             $data = $input['data'] ?? [];
-            $stmt = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message, task_id, sender, priority, action_url, timestamp, is_read) 
-                                   VALUES (:uid, :type, :title, :message, :task_id, :sender, :priority, :action_url, NOW(), 0)");
+            $targetUser = $data['user_id'] ?? $user['id'];
+            $now = date('Y-m-d H:i:s');
+            $stmt = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message, task_id, sender, priority, action_url, timestamp, is_read, read_at, email_sent) 
+                                   VALUES (:uid, :type, :title, :message, :task_id, :sender, :priority, :action_url, :timestamp, 0, NULL, 0)");
             $stmt->execute([
-                ':uid'        => $user['id'],
+                ':uid'        => $targetUser,
                 ':type'       => $data['type'] ?? 'task_assigned',
                 ':title'      => $data['title'] ?? '',
                 ':message'    => $data['message'] ?? '',
                 ':task_id'    => $data['taskId'] ?? null,
                 ':sender'     => $data['sender'] ?? 'System',
                 ':priority'   => $data['priority'] ?? 'medium',
-                ':action_url' => $data['actionUrl'] ?? null
+                ':action_url' => $data['actionUrl'] ?? null,
+                ':timestamp'  => $now
             ]);
             sendJsonResponse(['success' => true, 'id' => $pdo->lastInsertId()]);
         }

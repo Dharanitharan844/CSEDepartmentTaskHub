@@ -141,6 +141,30 @@ function getNotificationTypeConfig(type) {
         iconColor: '#f87171',
         label: 'Overdue'
       };
+    case 'task_completed':
+      return {
+        badgeClass: 'badge-reviewed',
+        icon: 'bi-check2-all',
+        iconBg: 'rgba(16, 185, 129, 0.15)',
+        iconColor: '#10b981',
+        label: 'Completed'
+      };
+    case 'task_completed_late':
+      return {
+        badgeClass: 'badge-approaching',
+        icon: 'bi-clock-history',
+        iconBg: 'rgba(245, 158, 11, 0.15)',
+        iconColor: '#f59e0b',
+        label: 'Completed Late'
+      };
+    case 'deadline_changed':
+      return {
+        badgeClass: 'badge-info',
+        icon: 'bi-calendar2-range-fill',
+        iconBg: 'rgba(14, 165, 233, 0.15)',
+        iconColor: '#0ea5e9',
+        label: 'Deadline Changed'
+      };
     case 'submission_reviewed':
       return {
         badgeClass: 'badge-reviewed',
@@ -433,3 +457,126 @@ function showToast(message, type = 'info') {
 }
 
 window.showToast = showToast;
+
+/* ==========================================================================
+   MULTI-CHANNEL DELIVERY AUDIT TRAIL LOGIC (In-App, Email, SMS)
+   ========================================================================== */
+window.openDeliveryAuditModal = function() {
+  const modalEl = document.getElementById('deliveryAuditModal');
+  if (modalEl) {
+    loadDeliveryRecords();
+    new bootstrap.Modal(modalEl).show();
+  }
+};
+
+window.loadDeliveryRecords = async function() {
+  const tbody = document.getElementById('deliveries-tbody');
+  if (!tbody) return;
+
+  tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted p-3">Loading delivery audit records...</td></tr>`;
+  const deliveries = await TaskHubAPI.notifications.getDeliveries();
+
+  if (!deliveries || deliveries.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted p-3">No delivery events logged yet.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = deliveries.map(d => {
+    const channelIcon = d.channel === 'in_app' ? '<span class="badge bg-primary bg-opacity-25 text-primary"><i class="bi bi-app-indicator me-1"></i>In-App</span>' :
+                        d.channel === 'email' ? '<span class="badge bg-success bg-opacity-25 text-success"><i class="bi bi-envelope-fill me-1"></i>Email</span>' :
+                        '<span class="badge bg-warning bg-opacity-25 text-warning"><i class="bi bi-chat-dots-fill me-1"></i>SMS</span>';
+
+    const statusBadge = d.status === 'delivered' ? '<span class="badge-status badge-reviewed"><i class="bi bi-check2-circle"></i> Delivered</span>' :
+                        d.status === 'simulated' ? '<span class="badge-status badge-info"><i class="bi bi-cpu"></i> Simulated</span>' :
+                        d.status === 'not_configured' ? '<span class="badge-status badge-approaching" title="Provider not configured in .env"><i class="bi bi-exclamation-triangle"></i> Not Configured</span>' :
+                        `<span class="badge-status badge-overdue" title="${d.error_message || ''}"><i class="bi bi-x-circle"></i> Failed</span>`;
+
+    return `
+      <tr>
+        <td>
+          <div class="fw-semibold text-white" style="font-size: 0.85rem;">${d.event_type}</div>
+          ${d.task_id ? `<span class="mono text-muted" style="font-size: 0.72rem;">${d.task_id}</span>` : ''}
+        </td>
+        <td>${channelIcon}</td>
+        <td>
+          <div class="mono text-white" style="font-size: 0.8rem;">${d.recipient_address || d.user_id}</div>
+          ${d.recipient_name ? `<div class="text-muted" style="font-size: 0.72rem;">${d.recipient_name}</div>` : ''}
+        </td>
+        <td>${statusBadge}</td>
+        <td><span class="text-muted" style="font-size: 0.78rem;">${new Date(d.sent_at).toLocaleTimeString()} (${new Date(d.sent_at).toLocaleDateString()})</span></td>
+      </tr>
+    `;
+  }).join('');
+};
+
+/* ==========================================================================
+   FACULTY CONTACT & OTP VERIFICATION LOGIC
+   ========================================================================== */
+window.openContactVerificationModal = async function() {
+  const modalEl = document.getElementById('verifyContactModal');
+  if (!modalEl) return;
+
+  const user = await TaskHubAPI.auth.getCurrentUser();
+  const profiles = await TaskHubAPI.auth.getAvailableProfiles();
+  const currentProfile = profiles.find(p => p.id === user.id) || user;
+
+  document.getElementById('contact-modal-user').textContent = `${currentProfile.name} (${currentProfile.id})`;
+  document.getElementById('contact-email').value = currentProfile.email || '';
+  document.getElementById('contact-phone').value = currentProfile.phone || '';
+
+  const badge = document.getElementById('contact-phone-status-badge');
+  if (badge) {
+    if (currentProfile.phone_verified) {
+      badge.className = 'badge-status badge-reviewed';
+      badge.innerHTML = '<i class="bi bi-check-circle-fill"></i> Phone Verified';
+    } else {
+      badge.className = 'badge-status badge-approaching';
+      badge.innerHTML = '<i class="bi bi-exclamation-circle-fill"></i> Unverified';
+    }
+  }
+
+  document.getElementById('otp-hint-msg').textContent = '';
+  document.getElementById('otp-input').value = '';
+  new bootstrap.Modal(modalEl).show();
+};
+
+window.handleSendOTP = async function() {
+  const phone = document.getElementById('contact-phone').value.trim();
+  const email = document.getElementById('contact-email').value.trim();
+
+  // Save changes first
+  await TaskHubAPI.auth.updateContact(email, phone);
+
+  const res = await TaskHubAPI.auth.sendPhoneOTP();
+  if (res.success) {
+    showToast(`OTP generated for ${res.masked_phone}. Valid for 10 min.`, 'info');
+    const hint = document.getElementById('otp-hint-msg');
+    if (hint && res.demo_otp) {
+      hint.innerHTML = `<i class="bi bi-key-fill text-warning me-1"></i> [Development OTP Code: <strong>${res.demo_otp}</strong>] (SMS Status: ${res.sms_status})`;
+    }
+  } else {
+    showToast(res.error || 'Failed to dispatch OTP', 'danger');
+  }
+};
+
+window.handleVerifyOTP = async function() {
+  const otp = document.getElementById('otp-input').value.trim();
+  if (!otp || otp.length < 6) {
+    showToast('Please enter the 6-digit OTP code', 'warning');
+    return;
+  }
+
+  const res = await TaskHubAPI.auth.verifyPhoneOTP(otp);
+  if (res.success) {
+    showToast('Phone number successfully verified!', 'success');
+    const badge = document.getElementById('contact-phone-status-badge');
+    if (badge) {
+      badge.className = 'badge-status badge-reviewed';
+      badge.innerHTML = '<i class="bi bi-check-circle-fill"></i> Phone Verified';
+    }
+    document.getElementById('otp-hint-msg').innerHTML = '<span class="text-success"><i class="bi bi-check-circle me-1"></i>Verified & ready for production SMS.</span>';
+  } else {
+    showToast(res.error || 'Verification failed. Incorrect OTP code.', 'danger');
+  }
+};
+

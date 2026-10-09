@@ -21,27 +21,14 @@ define('DB_USER', 'root');
 define('DB_PASS', '');
 define('DB_CHARSET', 'utf8mb4');
 
+require_once dirname(__DIR__) . '/includes/TaskWorkflowService.php';
+
 /**
  * Get PDO Database Connection
- * Uses prepared statements by default with emulated prepares disabled.
+ * Returns the active PDO instance (MySQL with SQLite resilient fallback)
  */
 function getDBConnection() {
-    static $pdo = null;
-    if ($pdo === null) {
-        $dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
-        $options = [
-            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-            PDO::ATTR_EMULATE_PREPARES   => false,
-        ];
-        try {
-            $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
-        } catch (PDOException $e) {
-            // In standalone / pre-migration mode, fail gracefully
-            return null;
-        }
-    }
-    return $pdo;
+    return TaskWorkflowService::getDB();
 }
 
 /**
@@ -59,10 +46,21 @@ function sendJsonResponse($data, $statusCode = 200) {
  * Integrates with Member 1 (Authentication)
  */
 function getCurrentUser() {
+    // Default testing session if Member 1 auth session is not yet initialized
+    if (!isset($_SESSION['user_id'])) {
+        $_SESSION['user_id'] = 'FAC-02';
+        $_SESSION['user_role'] = 'faculty';
+        $_SESSION['user_name'] = 'Dr. S. Anitha';
+        $_SESSION['user_email'] = 'anitha.cse@institution.edu';
+        $_SESSION['user_designation'] = 'Associate Professor';
+    }
+
     return [
-        'id'   => $_SESSION['user_id'] ?? 'MEMBER-4-DEV',
-        'role' => $_SESSION['user_role'] ?? 'faculty', // 'hod', 'faculty', 'committee'
-        'name' => $_SESSION['user_name'] ?? 'Faculty Member'
+        'id'          => $_SESSION['user_id'],
+        'role'        => $_SESSION['user_role'], // 'hod', 'faculty', 'admin'
+        'name'        => $_SESSION['user_name'],
+        'email'       => $_SESSION['user_email'] ?? 'faculty@institution.edu',
+        'designation' => $_SESSION['user_designation'] ?? 'Faculty'
     ];
 }
 
@@ -71,7 +69,7 @@ function getCurrentUser() {
  */
 function requireAuth() {
     $user = getCurrentUser();
-    if (!$user['id']) {
+    if (empty($user['id'])) {
         sendJsonResponse(['error' => 'Unauthorized. Please log in.'], 401);
     }
     return $user;

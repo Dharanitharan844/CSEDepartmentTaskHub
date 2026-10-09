@@ -34,13 +34,59 @@
         </p>
       </div>
 
-      <div class="d-flex align-items-center gap-2">
-        <button id="btn-page-mark-all" class="btn btn-hub-secondary">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button class="btn btn-sm btn-hub-secondary" onclick="openDeliveryAuditModal()">
+          <i class="bi bi-broadcast-pin text-info"></i> Channel Delivery Audit
+        </button>
+        <button class="btn btn-sm btn-hub-secondary" onclick="openContactVerificationModal()">
+          <i class="bi bi-shield-check text-success"></i> Phone &amp; OTP Verification
+        </button>
+        <button id="btn-page-mark-all" class="btn btn-sm btn-hub-secondary">
           <i class="bi bi-check2-all"></i> Mark All as Read
         </button>
-        <button class="btn btn-hub-primary" data-bs-toggle="modal" data-bs-target="#simulateNotifModal">
+        <button class="btn btn-sm btn-hub-primary" data-bs-toggle="modal" data-bs-target="#simulateNotifModal">
           <i class="bi bi-lightning-charge-fill"></i> Simulate Alert
         </button>
+      </div>
+    </div>
+
+    <!-- Multi-Channel Delivery Status Banner -->
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-md-4">
+        <div class="glass-panel p-3 d-flex align-items-center gap-3">
+          <div class="rounded-circle p-2" style="background: rgba(99, 102, 241, 0.15); color: #818cf8;">
+            <i class="bi bi-app-indicator fs-4"></i>
+          </div>
+          <div>
+            <div class="fw-semibold text-white" style="font-size: 0.9rem;">Channel 1: In-App</div>
+            <div class="text-muted" style="font-size: 0.78rem;">Real-time bell counter &amp; database feed</div>
+            <span class="badge bg-success bg-opacity-25 text-success mt-1" style="font-size: 0.68rem;">Always Active</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="glass-panel p-3 d-flex align-items-center gap-3">
+          <div class="rounded-circle p-2" style="background: rgba(16, 185, 129, 0.15); color: #34d399;">
+            <i class="bi bi-envelope-at-fill fs-4"></i>
+          </div>
+          <div>
+            <div class="fw-semibold text-white" style="font-size: 0.9rem;">Channel 2: Email (SMTP)</div>
+            <div class="text-muted" style="font-size: 0.78rem;">HTML task dossiers &amp; secure links</div>
+            <span class="badge bg-info bg-opacity-25 text-info mt-1" style="font-size: 0.68rem;">SMTP Configurable</span>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="glass-panel p-3 d-flex align-items-center gap-3">
+          <div class="rounded-circle p-2" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">
+            <i class="bi bi-chat-dots-fill fs-4"></i>
+          </div>
+          <div>
+            <div class="fw-semibold text-white" style="font-size: 0.9rem;">Channel 3: SMS (E.164)</div>
+            <div class="text-muted" style="font-size: 0.78rem;">Twilio &amp; MSG91 (DLT Approved)</div>
+            <span class="badge bg-warning bg-opacity-25 text-warning mt-1" style="font-size: 0.68rem;">TRAI / DLT Protected</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -64,6 +110,12 @@
             </button>
             <button class="btn btn-sm btn-hub-secondary" data-notif-filter="task_overdue">
               <i class="bi bi-exclamation-triangle-fill text-danger"></i> Overdue Tasks
+            </button>
+            <button class="btn btn-sm btn-hub-secondary" data-notif-filter="task_completed">
+              <i class="bi bi-check2-all text-success"></i> Completed
+            </button>
+            <button class="btn btn-sm btn-hub-secondary" data-notif-filter="task_completed_late">
+              <i class="bi bi-clock-history text-warning"></i> Completed Late
             </button>
             <button class="btn btn-sm btn-hub-secondary" data-notif-filter="submission_reviewed">
               <i class="bi bi-check-circle-fill text-success"></i> Reviewed Submissions
@@ -186,6 +238,98 @@
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  <!-- ========================================================================
+       MULTI-CHANNEL DELIVERY AUDIT MODAL (In-App, Email, SMS)
+       ======================================================================== -->
+  <div class="modal fade" id="deliveryAuditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content modal-content-hub">
+        <div class="modal-header modal-header-hub">
+          <h5 class="modal-title text-white"><i class="bi bi-broadcast text-info me-2"></i>Multi-Channel Delivery Audit Trail</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="text-muted mb-3" style="font-size: 0.85rem;">
+            Real-time delivery verification across In-App, Email (SMTP), and SMS (Twilio/MSG91). Shows timestamps, destination addresses, and safe error logs.
+          </p>
+          <div class="table-responsive" style="max-height: 380px;">
+            <table class="table-hub">
+              <thead>
+                <tr>
+                  <th>Event Type</th>
+                  <th>Channel</th>
+                  <th>Recipient Contact</th>
+                  <th>Status</th>
+                  <th>Sent Timestamp</th>
+                </tr>
+              </thead>
+              <tbody id="deliveries-tbody">
+                <tr><td colspan="5" class="text-center text-muted p-3">Loading delivery audit records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer modal-footer-hub">
+          <button type="button" class="btn btn-sm btn-hub-secondary" onclick="loadDeliveryRecords()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+          <button type="button" class="btn btn-sm btn-hub-primary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       FACULTY CONTACT & PHONE OTP VERIFICATION MODAL
+       ======================================================================== -->
+  <div class="modal fade" id="verifyContactModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content modal-content-hub">
+        <div class="modal-header modal-header-hub">
+          <h5 class="modal-title text-white"><i class="bi bi-shield-check text-success me-2"></i>Faculty Contact &amp; OTP Verification</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="p-3 mb-3 rounded-3" style="background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border);">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="text-muted" style="font-size: 0.8rem;">Current Account:</span>
+              <span class="badge bg-primary" id="contact-modal-user">--</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="text-muted" style="font-size: 0.8rem;">Phone Status:</span>
+              <span id="contact-phone-status-badge" class="badge-status badge-approaching">Unverified</span>
+            </div>
+          </div>
+
+          <form id="contact-update-form">
+            <div class="mb-3">
+              <label class="form-label-hub">Verified Email Address *</label>
+              <input type="email" id="contact-email" class="form-control-hub" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label-hub">E.164 Phone Number *</label>
+              <div class="input-group">
+                <input type="text" id="contact-phone" class="form-control-hub" placeholder="+919876543210" required>
+                <button type="button" class="btn btn-hub-secondary" onclick="handleSendOTP()"><i class="bi bi-send me-1"></i> Send OTP</button>
+              </div>
+              <span class="text-muted" style="font-size: 0.75rem;">Must follow E.164 standard (e.g. +91 followed by 10 digits).</span>
+            </div>
+          </form>
+
+          <hr style="border-color: var(--glass-border);">
+
+          <div class="mb-2">
+            <label class="form-label-hub">Enter 6-Digit Phone OTP Code</label>
+            <div class="input-group">
+              <input type="text" id="otp-input" class="form-control-hub font-monospace text-center fs-5" maxlength="6" placeholder="______">
+              <button type="button" class="btn btn-hub-primary" onclick="handleVerifyOTP()"><i class="bi bi-check2-circle me-1"></i> Verify Code</button>
+            </div>
+            <div class="text-info mt-1" id="otp-hint-msg" style="font-size: 0.78rem;"></div>
+          </div>
+        </div>
+        <div class="modal-footer modal-footer-hub">
+          <button type="button" class="btn btn-hub-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
       </div>
     </div>
   </div>
