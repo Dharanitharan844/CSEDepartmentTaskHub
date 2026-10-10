@@ -1,0 +1,123 @@
+<?php
+/**
+ * CSE Department TaskHub - Reusable Header Component
+ * 
+ * PHP version 8.2+
+ * Uses Bootstrap 5.3, Bootstrap Icons, responsive navigation and flash renderer.
+ */
+
+declare(strict_types=1);
+
+require_once dirname(__DIR__) . '/config/config.php';
+require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/auth.php';
+
+$pageTitle = isset($pageTitle) ? e($pageTitle) . ' | ' . APP_NAME : APP_NAME;
+$activeNav  = $activeNav ?? 'home';
+?>
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta name="description" content="CSE Department TaskHub - Unified Academic Task Management, Faculty Portals, and Accreditation Tracking">
+    <title><?= $pageTitle ?></title>
+
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap 5.3.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- Custom Department TaskHub Styles -->
+    <link rel="stylesheet" href="<?= asset_url('css/style.css') ?>">
+</head>
+<body class="bg-body-tertiary d-flex flex-column min-vh-100">
+
+    <!-- Top Navigation Bar -->
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark bg-dark-navy shadow-sm sticky-top border-bottom border-secondary-subtle">
+            <div class="container">
+                <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" href="<?= base_url() ?>">
+                    <span class="brand-icon d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white">
+                        <i class="bi bi-kanban-fill fs-5"></i>
+                    </span>
+                    <span>
+                        <span class="text-white"><?= e(APP_SHORT_NAME) ?></span>
+                        <small class="d-block text-secondary text-uppercase fw-semibold" style="font-size: 0.65rem; letter-spacing: 0.08em;">
+                            Dept. of Computer Science & Engineering
+                        </small>
+                    </span>
+                </a>
+
+                <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+
+                <div class="collapse navbar-collapse" id="navbarMain">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'home') ? 'active fw-semibold' : '' ?>" href="<?= base_url() ?>">
+                                <i class="bi bi-speedometer2 me-1"></i> Dashboard
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'tasks') ? 'active fw-semibold' : '' ?>" href="<?= base_url('#tasks') ?>">
+                                <i class="bi bi-list-check me-1"></i> Tasks
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'faculty') ? 'active fw-semibold' : '' ?>" href="<?= base_url('#faculty') ?>">
+                                <i class="bi bi-people me-1"></i> Faculty
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'reminders') ? 'active fw-semibold' : '' ?>" href="<?= base_url('#reminders') ?>">
+                                <i class="bi bi-calendar-event me-1"></i> Reminders
+                            </a>
+                        </li>
+                    </ul>
+
+                    <!-- User and Status Header Area -->
+                    <div class="d-flex align-items-center gap-2">
+                        <?php if (is_logged_in()): ?>
+                            <a href="<?= base_url('#notifications') ?>" class="btn btn-outline-light btn-sm position-relative rounded-pill px-2" aria-label="Notifications">
+                                <i class="bi bi-bell"></i>
+                                <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle">
+                                    <span class="visually-hidden">New alerts</span>
+                                </span>
+                            </a>
+                            <div class="dropdown">
+                                <button class="btn btn-dark btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-person-circle"></i>
+                                    <span><?= e(current_user()['full_name'] ?? 'User') ?></span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                                    <li><h6 class="dropdown-header">Signed in as <?= e(current_user()['username'] ?? '') ?></h6></li>
+                                    <li><a class="dropdown-item" href="<?= base_url('#profile') ?>"><i class="bi bi-person me-2"></i>My Profile</a></li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li><a class="dropdown-item text-danger" href="<?= base_url('logout.php') ?>"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</a></li>
+                                </ul>
+                            </div>
+                        <?php else: ?>
+                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle d-none d-md-inline-block">
+                                <i class="bi bi-shield-check me-1"></i> Foundation Ready
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow-1 py-4">
+        <div class="container">
+            <!-- Flash Messages -->
+            <?= render_flash_messages() ?>
