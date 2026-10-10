@@ -120,6 +120,15 @@ function db_fetch_one(string $sql, array $params = []): ?array
 }
 
 /**
+ * Helper to fetch a single scalar value from the first column of the first row
+ */
+function db_fetch_value(string $sql, array $params = []): mixed
+{
+    $stmt = db_query($sql, $params);
+    return $stmt->fetchColumn();
+}
+
+/**
  * Helper to fetch all rows as associative array
  */
 function db_fetch_all(string $sql, array $params = []): array

@@ -78,37 +78,44 @@ $activeNav  = $activeNav ?? 'home';
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= ($activeNav === 'reminders') ? 'active fw-semibold' : '' ?>" href="<?= base_url('#reminders') ?>">
-                                <i class="bi bi-calendar-event me-1"></i> Reminders
+                            <a class="nav-link <?= ($activeNav === 'submissions') ? 'active fw-semibold text-white' : '' ?>" href="<?= base_url('submissions/index.php') ?>">
+                                <i class="bi bi-file-earmark-arrow-up me-1"></i> Submissions
                             </a>
                         </li>
+                        <?php if (is_hod() || is_admin()): ?>
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'review') ? 'active fw-semibold text-warning' : 'text-warning-emphasis' ?>" href="<?= base_url('submissions/review.php') ?>">
+                                <i class="bi bi-clipboard2-check me-1"></i> Review Portal
+                            </a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
 
                     <!-- User and Status Header Area -->
                     <div class="d-flex align-items-center gap-2">
                         <?php if (is_logged_in()): ?>
-                            <a href="<?= base_url('#notifications') ?>" class="btn btn-outline-light btn-sm position-relative rounded-pill px-2" aria-label="Notifications">
-                                <i class="bi bi-bell"></i>
-                                <span class="position-absolute top-0 start-100 translate-middle p-1 bg-danger border border-light rounded-circle">
-                                    <span class="visually-hidden">New alerts</span>
-                                </span>
-                            </a>
                             <div class="dropdown">
-                                <button class="btn btn-dark btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    <i class="bi bi-person-circle"></i>
+                                <button class="btn btn-dark btn-sm dropdown-toggle d-flex align-items-center gap-2 border border-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-person-circle text-primary"></i>
                                     <span><?= e(current_user()['full_name'] ?? 'User') ?></span>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.68rem;">
+                                        <?= e(current_user_system_role() ?? 'FACULTY') ?>
+                                    </span>
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                     <li><h6 class="dropdown-header">Signed in as <?= e(current_user()['username'] ?? '') ?></h6></li>
-                                    <li><a class="dropdown-item" href="<?= base_url('#profile') ?>"><i class="bi bi-person me-2"></i>My Profile</a></li>
+                                    <li><a class="dropdown-item" href="<?= base_url('submissions/index.php') ?>"><i class="bi bi-file-earmark-arrow-up me-2"></i>My Submissions</a></li>
+                                    <?php if (is_hod() || is_admin()): ?>
+                                        <li><a class="dropdown-item" href="<?= base_url('submissions/review.php') ?>"><i class="bi bi-clipboard2-check me-2"></i>HOD Review Portal</a></li>
+                                    <?php endif; ?>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item text-danger" href="<?= base_url('logout.php') ?>"><i class="bi bi-box-arrow-right me-2"></i>Sign Out</a></li>
                                 </ul>
                             </div>
                         <?php else: ?>
-                            <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle d-none d-md-inline-block">
-                                <i class="bi bi-shield-check me-1"></i> Foundation Ready
-                            </span>
+                            <a href="<?= base_url('login.php') ?>" class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold shadow-sm">
+                                <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                            </a>
                         <?php endif; ?>
                     </div>
                 </div>

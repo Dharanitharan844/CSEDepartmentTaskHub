@@ -21,6 +21,12 @@ $phpSufficient = version_compare($phpVersion, '8.2.0', '>=');
 $pdoMysqlLoaded = extension_loaded('pdo_mysql');
 $uploadsWritable = is_dir(UPLOADS_PATH) && is_writable(UPLOADS_PATH);
 
+// Auto-initialize DB and import schema if running in development and tables are missing
+if (APP_ENV === 'development') {
+    require_once __DIR__ . '/database/init_db.php';
+    run_database_init();
+}
+
 // Database health check
 $dbHealth = check_db_health();
 
@@ -58,14 +64,17 @@ require_once __DIR__ . '/includes/header.php';
                 Unified academic task management, faculty committee allocations, accreditation artifact submissions, and departmental audit trail.
             </p>
             <div class="d-flex flex-wrap gap-2">
-                <a href="#foundation-status" class="btn btn-primary px-3 py-2 fw-medium">
-                    <i class="bi bi-shield-check me-1"></i> Foundation Status
+                <a href="<?= base_url('submissions/index.php') ?>" class="btn btn-primary px-3 py-2 fw-medium">
+                    <i class="bi bi-file-earmark-arrow-up me-1"></i> Faculty Submissions
                 </a>
-                <a href="#schema-model" class="btn btn-outline-light px-3 py-2 fw-medium">
+                <a href="<?= base_url('submissions/review.php') ?>" class="btn btn-warning px-3 py-2 fw-medium text-dark">
+                    <i class="bi bi-clipboard2-check me-1"></i> HOD Review Portal
+                </a>
+                <a href="<?= base_url('login.php') ?>" class="btn btn-outline-light px-3 py-2 fw-medium">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In / Switch Role
+                </a>
+                <a href="#schema-model" class="btn btn-outline-info px-3 py-2 fw-medium">
                     <i class="bi bi-database me-1"></i> 14 Schema Entities
-                </a>
-                <a href="#testing-steps" class="btn btn-outline-info px-3 py-2 fw-medium">
-                    <i class="bi bi-play-circle me-1"></i> Next Testing Steps
                 </a>
             </div>
         </div>
