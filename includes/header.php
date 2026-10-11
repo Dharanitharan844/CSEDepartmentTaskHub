@@ -73,7 +73,7 @@ $activeNav  = $activeNav ?? 'home';
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= ($activeNav === 'faculty') ? 'active fw-semibold' : '' ?>" href="<?= base_url('#faculty') ?>">
+                            <a class="nav-link <?= ($activeNav === 'faculty') ? 'active fw-semibold text-white' : '' ?>" href="<?= base_url('faculty.php') ?>" id="nav-faculty-link">
                                 <i class="bi bi-people me-1"></i> Faculty
                             </a>
                         </li>
@@ -131,6 +131,7 @@ $activeNav  = $activeNav ?? 'home';
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                     <li><h6 class="dropdown-header">Signed in as <?= e(current_user()['username'] ?? '') ?></h6></li>
+                                    <li><a class="dropdown-item" href="<?= base_url('faculty.php') ?>"><i class="bi bi-people me-2 text-primary"></i>Faculty Directory</a></li>
                                     <li><a class="dropdown-item d-flex justify-content-between align-items-center" href="<?= base_url('notifications.php') ?>"><span><i class="bi bi-bell me-2 text-warning"></i>Notifications</span><?php if ($userUnreadCount > 0): ?><span class="badge bg-danger rounded-pill"><?= $userUnreadCount ?></span><?php endif; ?></a></li>
                                     <li><a class="dropdown-item" href="<?= base_url('reminders.php') ?>"><i class="bi bi-alarm me-2 text-primary"></i>Personal Reminders</a></li>
                                     <li><a class="dropdown-item" href="<?= base_url('reports.php') ?>"><i class="bi bi-graph-up me-2 text-info"></i>Reports & Analytics</a></li>

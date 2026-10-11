@@ -49,8 +49,10 @@ $sql = "
 $params = [':uid' => $userId];
 
 if ($searchQuery !== '') {
-    $sql .= " AND (t.title LIKE :q OR t.description LIKE :q OR t.category LIKE :q)";
-    $params[':q'] = "%{$searchQuery}%";
+    $sql .= " AND (t.title LIKE :q1 OR t.description LIKE :q2 OR t.category LIKE :q3)";
+    $params[':q1'] = "%{$searchQuery}%";
+    $params[':q2'] = "%{$searchQuery}%";
+    $params[':q3'] = "%{$searchQuery}%";
 }
 
 if ($categoryFilter !== '') {

@@ -70,10 +70,13 @@ require_once __DIR__ . '/includes/header.php';
                 <a href="<?= base_url('submissions/review.php') ?>" class="btn btn-warning px-3 py-2 fw-medium text-dark">
                     <i class="bi bi-clipboard2-check me-1"></i> HOD Review Portal
                 </a>
+                <a href="<?= base_url('faculty.php') ?>" class="btn btn-outline-info px-3 py-2 fw-medium">
+                    <i class="bi bi-people me-1"></i> Faculty Directory
+                </a>
                 <a href="<?= base_url('login.php') ?>" class="btn btn-outline-light px-3 py-2 fw-medium">
                     <i class="bi bi-box-arrow-in-right me-1"></i> Sign In / Switch Role
                 </a>
-                <a href="#schema-model" class="btn btn-outline-info px-3 py-2 fw-medium">
+                <a href="#schema-model" class="btn btn-outline-light px-3 py-2 fw-medium">
                     <i class="bi bi-database me-1"></i> 14 Schema Entities
                 </a>
             </div>
