@@ -68,7 +68,7 @@ $activeNav  = $activeNav ?? 'home';
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link <?= ($activeNav === 'tasks') ? 'active fw-semibold' : '' ?>" href="<?= base_url('#tasks') ?>">
+                            <a class="nav-link <?= ($activeNav === 'tasks') ? 'active fw-semibold' : '' ?>" href="<?= base_url('tasks/index.php') ?>">
                                 <i class="bi bi-list-check me-1"></i> Tasks
                             </a>
                         </li>
@@ -89,11 +89,38 @@ $activeNav  = $activeNav ?? 'home';
                             </a>
                         </li>
                         <?php endif; ?>
+                        <?php if (is_logged_in()): 
+                            $navUnreadCount = get_unread_notification_count(current_user_id() ?? 0);
+                        ?>
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'notifications') ? 'active fw-semibold text-white' : '' ?> position-relative d-inline-flex align-items-center" href="<?= base_url('notifications.php') ?>" id="nav-notifications-link">
+                                <i class="bi bi-bell<?= $navUnreadCount > 0 ? '-fill text-warning' : '' ?> me-1"></i>
+                                <span>Notifications</span>
+                                <?php if ($navUnreadCount > 0): ?>
+                                    <span class="badge rounded-pill bg-danger ms-1 px-2" id="nav-unread-badge" style="font-size: 0.7rem; font-weight: 700;">
+                                        <?= $navUnreadCount > 99 ? '99+' : $navUnreadCount ?>
+                                    </span>
+                                <?php endif; ?>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'reminders') ? 'active fw-semibold text-white' : '' ?>" href="<?= base_url('reminders.php') ?>" id="nav-reminders-link">
+                                <i class="bi bi-alarm me-1"></i> Reminders
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link <?= ($activeNav === 'reports') ? 'active fw-semibold text-white' : '' ?>" href="<?= base_url('reports.php') ?>" id="nav-reports-link">
+                                <i class="bi bi-graph-up me-1"></i> Reports
+                            </a>
+                        </li>
+                        <?php endif; ?>
                     </ul>
 
                     <!-- User and Status Header Area -->
                     <div class="d-flex align-items-center gap-2">
-                        <?php if (is_logged_in()): ?>
+                        <?php if (is_logged_in()): 
+                            $userUnreadCount = $navUnreadCount ?? get_unread_notification_count(current_user_id() ?? 0);
+                        ?>
                             <div class="dropdown">
                                 <button class="btn btn-dark btn-sm dropdown-toggle d-flex align-items-center gap-2 border border-secondary" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i class="bi bi-person-circle text-primary"></i>
@@ -104,6 +131,9 @@ $activeNav  = $activeNav ?? 'home';
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                     <li><h6 class="dropdown-header">Signed in as <?= e(current_user()['username'] ?? '') ?></h6></li>
+                                    <li><a class="dropdown-item d-flex justify-content-between align-items-center" href="<?= base_url('notifications.php') ?>"><span><i class="bi bi-bell me-2 text-warning"></i>Notifications</span><?php if ($userUnreadCount > 0): ?><span class="badge bg-danger rounded-pill"><?= $userUnreadCount ?></span><?php endif; ?></a></li>
+                                    <li><a class="dropdown-item" href="<?= base_url('reminders.php') ?>"><i class="bi bi-alarm me-2 text-primary"></i>Personal Reminders</a></li>
+                                    <li><a class="dropdown-item" href="<?= base_url('reports.php') ?>"><i class="bi bi-graph-up me-2 text-info"></i>Reports & Analytics</a></li>
                                     <li><a class="dropdown-item" href="<?= base_url('submissions/index.php') ?>"><i class="bi bi-file-earmark-arrow-up me-2"></i>My Submissions</a></li>
                                     <?php if (is_hod() || is_admin()): ?>
                                         <li><a class="dropdown-item" href="<?= base_url('submissions/review.php') ?>"><i class="bi bi-clipboard2-check me-2"></i>HOD Review Portal</a></li>
