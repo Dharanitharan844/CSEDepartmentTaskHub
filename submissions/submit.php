@@ -298,18 +298,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo->prepare("UPDATE task_assignments SET status = 'in_progress' WHERE id = :aid")
                 ->execute([':aid' => $assignmentId]);
 
-            // Dispatch in-app notification to assigning HOD
-            $hodId = (int)$assignment['assigner_id'];
-            $submitterName = current_user()['full_name'] ?? 'Faculty';
-            create_notification(
-                $hodId,
-                "Submission Received: {$assignment['task_title']}",
-                "{$submitterName} submitted Attempt #{$nextAttemptNumber} ({$submissionType}) for evaluation.",
-                'submission_received',
-                'task_submissions',
-                $submissionId
-            );
-
             // Audit activity log
             log_activity(
                 'task_submission',
@@ -325,9 +313,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $userId
             );
 
+            // Commit database transaction BEFORE remote network notifications
             $pdo->commit();
 
-            set_flash('success', "Attempt #{$nextAttemptNumber} submitted successfully! Your deliverable is now pending review by the HOD.");
+            // Dispatch notification to assigning HOD outside transaction
+            $notificationFailed = false;
+            try {
+                $hodId = (int)$assignment['assigner_id'];
+                $submitterName = current_user()['full_name'] ?? 'Faculty';
+                $notifRes = notify_user(
+                    $hodId,
+                    "Submission Received: {$assignment['task_title']}",
+                    "{$submitterName} submitted Attempt #{$nextAttemptNumber} ({$submissionType}) for evaluation.",
+                    'submission_received',
+                    'task_submissions',
+                    $submissionId,
+                    [
+                        'action_url' => 'submissions/review.php?highlight=' . $submissionId
+                    ]
+                );
+                if (($notifRes['email']['status'] ?? '') === 'failed') {
+                    $notificationFailed = true;
+                }
+            } catch (Throwable $notifEx) {
+                error_log("[CSEDepartmentTaskHub] Notification failure for submission {$submissionId}: " . $notifEx->getMessage());
+                $notificationFailed = true;
+            }
+
+            if ($notificationFailed) {
+                set_flash('warning', "Attempt #{$nextAttemptNumber} submitted successfully! Note: Notification email to the HOD had delivery issues, but your deliverable is recorded.");
+            } else {
+                set_flash('success', "Attempt #{$nextAttemptNumber} submitted successfully! Your deliverable is now pending review by the HOD.");
+            }
             redirect('submissions/history.php?assignment_id=' . $assignmentId);
 
         } catch (Throwable $e) {

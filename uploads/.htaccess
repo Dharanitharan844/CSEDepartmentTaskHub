@@ -1,8 +1,12 @@
-# Prevent execution of any scripts in the uploads directory
-<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|pht|phar|inc|cgi|pl|py|sh|bash|exe)$">
+# Deny all direct HTTP access to files in the uploads directory
+# All deliverable attachments must be accessed through submissions/download.php
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
     Order Deny,Allow
     Deny from all
-</FilesMatch>
+</IfModule>
 
 # Prevent directory browsing
 Options -Indexes

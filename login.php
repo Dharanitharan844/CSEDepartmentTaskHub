@@ -20,8 +20,8 @@ if (APP_ENV === 'development') {
     run_database_init();
 }
 
-// Redirect if already logged in
-if (is_logged_in()) {
+// Redirect if already logged in (only for GET navigation, allowing POST re-auth/user switching)
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && is_logged_in()) {
     $target = is_hod() ? 'submissions/review.php' : 'submissions/index.php';
     redirect($_GET['redirect'] ?? $target);
 }
@@ -84,6 +84,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ", [':fid' => $facultyProfile['id']]);
                 $responsibilities = array_column($respRows, 'code');
             }
+
+            // Reset any previous session variables before establishing new user identity
+            $_SESSION = [];
 
             // Establish secure session
             login_user($userRow, $roleNames, $facultyProfile, $responsibilities);

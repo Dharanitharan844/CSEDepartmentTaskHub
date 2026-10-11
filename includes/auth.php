@@ -21,16 +21,18 @@ if (!function_exists('ensure_session_started')) {
     function ensure_session_started(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
-            $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-            session_set_cookie_params([
-                'lifetime' => 0,
-                'path'     => '/',
-                'domain'   => '',
-                'secure'   => $isSecure,
-                'httponly' => true,
-                'samesite' => 'Lax'
-            ]);
-            session_start();
+            if (!headers_sent()) {
+                $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+                session_set_cookie_params([
+                    'lifetime' => 0,
+                    'path'     => '/',
+                    'domain'   => '',
+                    'secure'   => $isSecure,
+                    'httponly' => true,
+                    'samesite' => 'Lax'
+                ]);
+            }
+            @session_start();
         }
     }
 }

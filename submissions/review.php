@@ -94,17 +94,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submission_id'])) {
             $pdo->prepare("UPDATE task_assignments SET status = 'completed', completed_at = NOW() WHERE id = :aid")
                 ->execute([':aid' => (int)$sub['assignment_id']]);
 
-            // Notify faculty member
-            create_notification(
-                (int)$sub['faculty_id'],
-                "Deliverable Approved: {$sub['task_title']}",
-                "Your deliverable for '{$sub['task_title']}' has been reviewed and APPROVED by the Head of Department." . ($reviewFeedback ? " Remarks: {$reviewFeedback}" : ""),
-                'submission_reviewed',
-                'task_submissions',
-                $submissionId
-            );
-
             $actionMessage = "Submission #{$submissionId} for {$sub['faculty_name']} was APPROVED successfully.";
+            $notifTitle = "Deliverable Approved: {$sub['task_title']}";
+            $notifMsg   = "Your deliverable for '{$sub['task_title']}' has been reviewed and APPROVED by the Head of Department." . ($reviewFeedback ? " Remarks: {$reviewFeedback}" : "");
+            $actionUrl  = 'submissions/history.php?assignment_id=' . (int)$sub['assignment_id'];
 
         } else {
             // Revision Required: return task and assignment to in_progress
@@ -114,17 +107,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submission_id'])) {
             $pdo->prepare("UPDATE task_assignments SET status = 'in_progress' WHERE id = :aid")
                 ->execute([':aid' => (int)$sub['assignment_id']]);
 
-            // Notify faculty member
-            create_notification(
-                (int)$sub['faculty_id'],
-                "Corrections Requested: {$sub['task_title']}",
-                "HOD evaluated Attempt #{$sub['attempt_number']} and requested revisions. Feedback: {$reviewFeedback}",
-                'submission_reviewed',
-                'task_submissions',
-                $submissionId
-            );
-
             $actionMessage = "Revision requested for {$sub['faculty_name']}. The faculty member has been notified to submit corrections.";
+            $notifTitle = "Corrections Requested: {$sub['task_title']}";
+            $notifMsg   = "HOD evaluated Attempt #{$sub['attempt_number']} and requested revisions. Feedback: {$reviewFeedback}";
+            $actionUrl  = 'submissions/submit.php?assignment_id=' . (int)$sub['assignment_id'];
         }
 
         // Audit Log
@@ -142,9 +128,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submission_id'])) {
             $userId
         );
 
+        // Commit database transaction BEFORE remote network notifications
         $pdo->commit();
 
-        set_flash('success', $actionMessage);
+        // Dispatch 3-channel notification outside the database transaction
+        $notificationDeliveryIssue = false;
+        try {
+            $notifResult = notify_user(
+                (int)$sub['faculty_id'],
+                $notifTitle,
+                $notifMsg,
+                'submission_reviewed',
+                'task_submissions',
+                $submissionId,
+                [
+                    'action_url' => $actionUrl
+                ]
+            );
+
+            if (($notifResult['email']['status'] ?? '') === 'failed') {
+                $notificationDeliveryIssue = true;
+            }
+        } catch (Throwable $notifEx) {
+            error_log("[CSEDepartmentTaskHub] Notification failure for review on submission {$submissionId}: " . $notifEx->getMessage());
+            $notificationDeliveryIssue = true;
+        }
+
+        if ($notificationDeliveryIssue) {
+            set_flash('warning', "{$actionMessage} Note: Email delivery could not be completed, but the evaluation has been saved.");
+        } else {
+            set_flash('success', $actionMessage);
+        }
         redirect('submissions/review.php');
 
     } catch (Throwable $e) {

@@ -23,16 +23,18 @@ if (!function_exists('ensure_session_started')) {
     function ensure_session_started(): void
     {
         if (session_status() === PHP_SESSION_NONE) {
-            $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-            session_set_cookie_params([
-                'lifetime' => 0,
-                'path'     => '/',
-                'domain'   => '',
-                'secure'   => $isSecure,
-                'httponly' => true,
-                'samesite' => 'Lax'
-            ]);
-            session_start();
+            if (!headers_sent()) {
+                $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+                session_set_cookie_params([
+                    'lifetime' => 0,
+                    'path'     => '/',
+                    'domain'   => '',
+                    'secure'   => $isSecure,
+                    'httponly' => true,
+                    'samesite' => 'Lax'
+                ]);
+            }
+            @session_start();
         }
     }
 }
@@ -185,6 +187,16 @@ HTML;
 function base_url(string $path = ''): string
 {
     $base = rtrim(APP_URL, '/');
+    $cleanPath = ltrim($path, '/');
+    return $cleanPath === '' ? $base : $base . '/' . $cleanPath;
+}
+
+/**
+ * Build a full qualified HTTP/HTTPS application URL (for emails, SMS, external redirects)
+ */
+function full_url(string $path = ''): string
+{
+    $base = defined('APP_BASE_URL') ? rtrim(APP_BASE_URL, '/') : 'http://localhost/CSEDepartmentTaskHub';
     $cleanPath = ltrim($path, '/');
     return $cleanPath === '' ? $base : $base . '/' . $cleanPath;
 }
@@ -408,8 +420,10 @@ function log_activity(
 // 8. Notification Helper
 // -----------------------------------------------------------------------------
 
+require_once __DIR__ . '/notifications.php';
+
 /**
- * Dispatch an in-app notification to a user
+ * Dispatch a multi-channel notification to a user (In-App DB, SMTP Email, and SMS Gateway)
  */
 function create_notification(
     int $user_id,
@@ -417,20 +431,12 @@ function create_notification(
     string $message,
     string $type = 'system',
     ?string $entity_type = null,
-    ?int $entity_id = null
+    ?int $entity_id = null,
+    array $options = []
 ): bool {
     try {
-        $sql = "INSERT INTO notifications (user_id, title, message, type, entity_type, entity_id, is_read, created_at)
-                VALUES (:user_id, :title, :message, :type, :entity_type, :entity_id, 0, NOW())";
-
-        return db_execute($sql, [
-            ':user_id'     => $user_id,
-            ':title'       => $title,
-            ':message'     => $message,
-            ':type'        => $type,
-            ':entity_type' => $entity_type,
-            ':entity_id'   => $entity_id
-        ]);
+        $res = notify_user($user_id, $title, $message, $type, $entity_type, $entity_id, $options);
+        return (bool)($res['in_app'] ?? false);
     } catch (Throwable $e) {
         error_log('[CSEDepartmentTaskHub] Notification dispatch failure: ' . $e->getMessage());
         return false;

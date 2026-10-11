@@ -37,5 +37,4 @@ Desktop.ini
 *.tmp
 *.bak
 *.swp
-
-/config/config.php
+config/config.php
