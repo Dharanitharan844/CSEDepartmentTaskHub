@@ -1,115 +1,1218 @@
-/**
- * CSE Department TaskHub - Custom Foundation Stylesheet
- * 
- * Extends Bootstrap 5.3 with clean academic department theme,
- * elevated cards, custom badge styling, and subtle micro-interactions.
- */
 
-:root {
-    --hub-navy-900: #0f172a;
-    --hub-navy-800: #1e293b;
-    --hub-navy-700: #334155;
-    --hub-primary:  #1e3a8a;
-    --hub-primary-hover: #172554;
-    --hub-teal:     #0d9488;
-    --hub-amber:    #d97706;
-    --hub-surface:  #ffffff;
-    --hub-radius:   0.75rem;
-    --hub-shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.08), 0 1px 2px -1px rgba(15, 23, 42, 0.08);
-    --hub-shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.08);
+/* ==========================================
+   CSE TASKHUB - PREMIUM LOGIN PAGE
+   SMART FACULTY INSPIRED DESIGN
+   CSS ONLY - NO BACKEND CHANGES
+========================================== */
+
+/* Login page background */
+body:has(.brand-icon):has(form[action^="login.php"]) {
+    --login-navy: #09111f;
+    --login-purple: #a78bfa;
+    --login-text: #ffffff;
+    --login-muted: #a9b9d3;
+
+    background: #09111f !important;
+    color: #ffffff;
+    padding: 0 !important;
+    min-height: 100vh;
+    display: block !important;
 }
 
-body {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-    color: #1e293b;
-    background-color: #f8fafc;
+/* Desktop split-screen layout */
+body:has(.brand-icon):has(form[action^="login.php"])
+    > .container {
+    max-width: none;
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
 }
 
-/* Navigation */
-.bg-dark-navy {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
+body:has(.brand-icon):has(form[action^="login.php"])
+    > .container > .row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
+    margin: 0;
 }
 
-.brand-icon {
-    width: 38px;
-    height: 38px;
-    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+body:has(.brand-icon):has(form[action^="login.php"])
+    > .container > .row > div {
+    display: contents;
 }
 
-/* Cards & Elevation */
-.card {
-    border-radius: var(--hub-radius);
-    border: 1px solid rgba(226, 232, 240, 0.8);
-    box-shadow: var(--hub-shadow-sm);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.card:hover.card-hoverable {
-    transform: translateY(-2px);
-    box-shadow: var(--hub-shadow-md);
-}
-
-.card-header {
-    background-color: transparent;
-    border-bottom: 1px solid rgba(226, 232, 240, 0.8);
-    font-weight: 600;
-    padding: 1rem 1.25rem;
-}
-
-/* Stat Cards */
-.stat-card-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
+/* Left brand panel */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .text-center.mb-4 {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    margin: 0 !important;
+    padding: clamp(36px, 6vw, 90px);
+    background:
+        radial-gradient(
+            circle at 85% 75%,
+            rgba(154, 125, 249, .25),
+            transparent 55%
+        ),
+        linear-gradient(
+            135deg,
+            #201d3e 0%,
+            #3c3067 100%
+        );
     display: flex;
-    align-items: center;
+    flex-direction: column;
     justify-content: center;
-    font-size: 1.5rem;
+    align-items: flex-start;
+    text-align: left !important;
 }
 
-/* Badges */
-.badge {
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    border-radius: 6px;
+/* Logo */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .brand-icon {
+    width: 66px !important;
+    height: 66px !important;
+    background: linear-gradient(
+        135deg,
+        #c4b5fd,
+        #8b5cf6
+    ) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 12px 35px rgba(0,0,0,.22);
+    margin-left: 0 !important;
+    margin-bottom: 28px !important;
 }
 
-/* Tables */
-.table {
+body:has(.brand-icon):has(form[action^="login.php"])
+    .brand-icon i {
+    color: #ffffff;
+}
+
+/* Department title */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .text-center.mb-4 h3 {
+    color: #ffffff !important;
+    font-size: clamp(32px, 3.5vw, 55px);
+    font-weight: 750;
+    line-height: 1.15;
+    letter-spacing: -1.5px;
+    max-width: 600px;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .text-center.mb-4 p {
+    color: #c9bbf7 !important;
+    font-size: 16px;
+    line-height: 1.8;
+    margin-top: 20px;
+}
+
+/* Login card */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card {
+    grid-column: 2;
+    grid-row: 2;
+    width: min(430px, calc(100% - 48px));
+    margin: auto !important;
+    background: #122235 !important;
+    border: 1px solid #30425a !important;
+    border-radius: 20px !important;
+    box-shadow: 0 24px 65px rgba(0,0,0,.22) !important;
+    overflow: hidden;
+}
+
+/* Card header */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-header {
+    background: #122235 !important;
+    padding: 28px 30px 14px !important;
+    border-bottom: 0 !important;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-header h5 {
+    color: #ffffff !important;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-header small {
+    color: #a9b9d3 !important;
+}
+
+/* Form spacing */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-body {
+    padding: 18px 30px 30px !important;
+}
+
+/* Labels */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .form-label {
+    color: #dce5f5 !important;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Input fields */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .form-control,
+body:has(.brand-icon):has(form[action^="login.php"])
+    .input-group-text {
+    background: #0c192a !important;
+    border-color: #354760 !important;
+    color: #ffffff !important;
+    min-height: 48px;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .form-control::placeholder {
+    color: #8195b2;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .form-control:focus {
+    border-color: #b6a0fd !important;
+    box-shadow: 0 0 0 3px rgba(182,160,253,.16);
+}
+
+/* Sign in button */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .btn-primary {
+    background: linear-gradient(
+        100deg,
+        #c4b5fd,
+        #9878f6
+    ) !important;
+    border: none !important;
+    color: #101629 !important;
+    min-height: 50px;
+    border-radius: 10px !important;
+    font-weight: 700;
+    box-shadow: none !important;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .btn-primary:hover {
+    background: #b6a0fd !important;
+}
+
+/* Quick sign-in section */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-footer {
+    background: #101d30 !important;
+    border-top: 1px solid #30425a !important;
+    padding: 22px 30px !important;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-footer .text-secondary,
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-footer .text-muted {
+    color: #b3c2da !important;
+}
+
+/* Faculty test buttons */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .btn-outline-primary {
+    color: #c4b5fd !important;
+    border-color: #8b77c9 !important;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .btn-outline-info {
+    color: #67e8f9 !important;
+    border-color: #0891b2 !important;
+}
+
+/* HOD button - fix invisible text */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .btn-outline-dark {
+    color: #f1eaff !important;
+    border-color: #64748b !important;
+    background: #19263a !important;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .btn-outline-dark:hover {
+    background: #2b3652 !important;
+    color: #ffffff !important;
+}
+
+/* Quick sign-in badges */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .card-footer .badge {
+    font-size: 10px;
+}
+
+/* Back link */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .text-center.text-muted.small {
+    grid-column: 2;
+    grid-row: 3;
+    text-align: center;
+    align-self: start;
+    margin-top: 12px;
+    margin-bottom: 25px;
+}
+
+body:has(.brand-icon):has(form[action^="login.php"])
+    .text-center.text-muted.small a {
+    color: #9fb0cb !important;
+}
+
+/* Flash and error messages */
+body:has(.brand-icon):has(form[action^="login.php"])
+    .flash-messages-container,
+body:has(.brand-icon):has(form[action^="login.php"])
+    .alert {
+    grid-column: 2;
+    width: min(430px, calc(100% - 48px));
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Mobile responsive layout */
+@media (max-width: 900px) {
+    body:has(.brand-icon):has(form[action^="login.php"])
+        > .container > .row {
+        display: flex;
+        flex-direction: column;
+        min-height: 100vh;
+    }
+
+    body:has(.brand-icon):has(form[action^="login.php"])
+        > .container > .row > div {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        padding: 0;
+    }
+
+    body:has(.brand-icon):has(form[action^="login.php"])
+        .text-center.mb-4 {
+        padding: 38px 24px;
+        text-align: center !important;
+        align-items: center;
+    }
+
+    body:has(.brand-icon):has(form[action^="login.php"])
+        .text-center.mb-4 h3 {
+        font-size: 30px;
+    }
+
+    body:has(.brand-icon):has(form[action^="login.php"])
+        .brand-icon {
+        margin-left: auto !important;
+        margin-right: auto !important;
+    }
+
+    body:has(.brand-icon):has(form[action^="login.php"])
+        .card {
+        margin: 28px auto !important;
+        width: min(430px, calc(100% - 32px));
+    }
+
+    body:has(.brand-icon):has(form[action^="login.php"])
+        .text-center.text-muted.small {
+        margin-bottom: 25px;
+    }
+}
+
+/* ==========================================
+   SMART FACULTY - TASK TABLE DARK THEME
+   CSS ONLY - NO FUNCTIONAL CHANGES
+========================================== */
+
+/* Search and filter cards */
+main .card,
+main .bg-white,
+main .bg-light {
+    background-color: #122235 !important;
+    color: #f4f0ff !important;
+    border-color: #30425a !important;
+}
+
+/* Table containers */
+main .table-responsive {
+    background-color: #122235;
+    border-radius: 0 0 14px 14px;
+}
+
+/* Bootstrap dark table variables */
+main .table {
+    --bs-table-bg: #122235;
+    --bs-table-color: #f4f0ff;
+    --bs-table-border-color: #30425a;
+    --bs-table-striped-bg: #192b42;
+    --bs-table-striped-color: #ffffff;
+    --bs-table-hover-bg: #203450;
+    --bs-table-hover-color: #ffffff;
+
+    background-color: #122235 !important;
+    color: #f4f0ff !important;
+    margin-bottom: 0;
+}
+
+/* Table headings */
+main .table thead th {
+    background-color: #2b254d !important;
+    color: #e6dcff !important;
+    border-bottom: 1px solid #51436d !important;
+    padding: 15px 12px;
+    font-weight: 600;
+}
+
+/* Table rows */
+main .table tbody td {
+    background-color: #122235 !important;
+    color: #edf0fc !important;
+    border-bottom: 1px solid #30425a !important;
+    padding: 15px 12px;
     vertical-align: middle;
 }
 
-.table th {
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+/* Alternating row tone */
+main .table tbody tr:nth-child(even) td {
+    background-color: #17273d !important;
+}
+
+/* Row hover */
+main .table tbody tr:hover td {
+    background-color: #253451 !important;
+}
+
+/* Task titles and descriptions */
+main .table tbody td strong,
+main .table tbody td .fw-semibold,
+main .table tbody td .fw-bold {
+    color: #ffffff !important;
+}
+
+main .table tbody td .text-muted,
+main .table tbody td .text-secondary,
+main .table tbody td small {
+    color: #b7c4da !important;
+}
+
+/* Search boxes */
+main .form-control,
+main .form-select,
+main .input-group-text {
+    background-color: #0c192a !important;
+    color: #f4f0ff !important;
+    border: 1px solid #354760 !important;
+}
+
+main .form-control::placeholder {
+    color: #98acc8 !important;
+}
+
+main .form-control:focus,
+main .form-select:focus {
+    border-color: #b6a0fd !important;
+    box-shadow: 0 0 0 3px
+        rgba(182, 160, 253, .16) !important;
+}
+
+/* Filter dropdown options */
+main .form-select option {
+    background-color: #122235;
+    color: #ffffff;
+}
+
+/* Submit Work and Filter buttons */
+main .btn-primary {
+    background: linear-gradient(
+        100deg,
+        #c4b5fd,
+        #9878f6
+    ) !important;
+    border-color: transparent !important;
+    color: #101629 !important;
     font-weight: 600;
-    color: #64748b;
-    background-color: #f8fafc;
 }
 
-/* Flash message positioning */
-.flash-messages-container {
-    animation: fadeIn 0.25s ease-in-out;
+main .btn-primary:hover {
+    background: #b6a0fd !important;
+    color: #101629 !important;
 }
 
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(-6px); }
-    to   { opacity: 1; transform: translateY(0); }
+/* Secondary outline actions */
+main .btn-outline-secondary {
+    background-color: transparent;
+    color: #d2c4fc;
+    border-color: #766895;
 }
 
-/* Schema table viewer tag */
-.table-name-tag {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.875rem;
+main .btn-outline-secondary:hover {
+    background-color: #342a55;
+    color: #ffffff;
 }
 
-/* Code snippet preview */
-.code-preview {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    background-color: #0f172a;
-    color: #f1f5f9;
+/* Task category labels */
+main .table .badge.bg-secondary,
+main .table .badge.bg-light {
+    background-color: #33415a !important;
+    color: #e7dcff !important;
+}
+
+/* Preserve status colours:
+   success = green
+   warning = amber
+   danger = red
+   info = cyan
+*/
+
+/* Scrollable tables on smaller screens */
+@media (max-width: 768px) {
+    main .table {
+        font-size: 13px;
+    }
+
+    main .table td,
+    main .table th {
+        white-space: normal;
+    }
+}
+
+/* ==========================================
+   SMART FACULTY THEME - CONTRAST FIX
+   CSS ONLY - KEEP ALL FUNCTIONALITY
+========================================== */
+
+/* 1. Fix main page background */
+html[data-bs-theme="light"] body.bg-body-tertiary {
+    background: #091220 !important;
+    background-color: #091220 !important;
+    color: #f4f0ff;
+}
+
+body.bg-body-tertiary > main,
+body.bg-body-tertiary main.flex-grow-1 {
+    background:
+        radial-gradient(
+            ellipse at 85% 5%,
+            rgba(155,125,246,0.09),
+            transparent 45%
+        ),
+        #091220 !important;
+
+    color: #f4f0ff !important;
+}
+
+/* 2. Fix white navbar */
+body > header .navbar,
+body > header .navbar.bg-dark-navy {
+    background: linear-gradient(
+        110deg,
+        #201d3e 0%,
+        #352a60 55%,
+        #493477 100%
+    ) !important;
+
+    background-color: #242044 !important;
+    border-bottom-color: #544572 !important;
+}
+
+/* Navbar text */
+body > header .navbar .nav-link {
+    color: #e2d8ff !important;
+}
+
+body > header .navbar .nav-link:hover,
+body > header .navbar .nav-link.active {
+    color: #ffffff !important;
+    background-color: rgba(196,181,253,0.18);
+}
+
+body > header .navbar-brand,
+body > header .navbar-brand .text-white {
+    color: #ffffff !important;
+}
+
+body > header .navbar-brand small {
+    color: #d2c4f2 !important;
+}
+
+/* 3. Fix statistics card text */
+main .card .card-body {
+    color: #f4f0ff;
+}
+
+main .card .card-body .text-dark:not(.badge):not(.btn),
+main .card .card-body .text-body:not(.badge):not(.btn) {
+    color: #ffffff !important;
+}
+
+main .card .card-body .text-muted,
+main .card .card-body .text-secondary {
+    color: #b7c5df !important;
+}
+
+/* Statistic labels and descriptions */
+main .card .card-body p,
+main .card .card-body small {
+    color: #c3cee2;
+}
+
+/* 4. Fix card section headings */
+main .card > .card-header,
+main .card > .card-header.bg-white {
+    background-color: #192941 !important;
+    color: #ffffff !important;
+    border-bottom-color: #354661 !important;
+}
+
+main .card > .card-header h1,
+main .card > .card-header h2,
+main .card > .card-header h3,
+main .card > .card-header h4,
+main .card > .card-header h5,
+main .card > .card-header h6,
+main .card > .card-header .text-dark {
+    color: #ffffff !important;
+}
+
+/* 5. Fix card backgrounds */
+main .card {
+    background-color: #122235 !important;
+    border-color: #30425a !important;
+}
+
+/* 6. Fix general dashboard text */
+main > .container > h1,
+main > .container > h2,
+main > .container > h3,
+main > .container > h4 {
+    color: #ffffff !important;
+}
+
+/* 7. Preserve semantic status badges */
+main .badge.bg-success,
+main .badge.bg-warning,
+main .badge.bg-danger,
+main .badge.bg-info {
+    /* Keep existing Bootstrap status colours */
+}
+
+/* 8. Improve keyboard accessibility */
+header .nav-link:focus-visible,
+main .btn:focus-visible {
+    outline: 2px solid #c4b5fd;
+    outline-offset: 3px;
+}
+
+/* ==========================================
+   CSE TASKHUB - PREMIUM NOTIFICATIONS
+   BORDERLESS DARK PURPLE THEME
+   CSS ONLY - NO FUNCTIONAL CHANGES
+========================================== */
+
+/* Notifications page background */
+main:has(.card-header-pills) {
+    background: #091220 !important;
+    color: #f4f0ff;
+}
+
+/* Page title */
+main:has(.card-header-pills) h1 {
+    color: #ffffff !important;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+/* Subtitle and secondary text */
+main:has(.card-header-pills) .text-secondary,
+main:has(.card-header-pills) .text-muted {
+    color: #a8b9d2 !important;
+}
+
+/* Header bell icon */
+main:has(.card-header-pills)
+.bg-primary.bg-opacity-10 {
+    background: #211c41 !important;
+    color: #c4b5fd !important;
+    border-radius: 13px !important;
+}
+
+/* Main notification container */
+main:has(.card-header-pills) > .container > .card {
+    background: #101c2e !important;
+    border: none !important;
+    border-radius: 16px !important;
+    box-shadow: 0 10px 30px rgba(0,0,0,.12);
+    overflow: hidden;
+}
+
+/* Filter tabs header */
+main:has(.card-header-pills) .card-header {
+    background: #122235 !important;
+    border: none !important;
+    padding: 15px 18px !important;
+}
+
+/* Filter pills */
+main:has(.card-header-pills)
+.card-header-pills {
+    gap: 10px;
+    margin: 0;
+}
+
+main:has(.card-header-pills)
+.card-header-pills .nav-link {
+    color: #b8c6dd !important;
+    background: #1a2a40;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 15px;
+    font-weight: 500;
+    transition: background .2s, color .2s;
+}
+
+/* Active filter */
+main:has(.card-header-pills)
+.card-header-pills .nav-link.active {
+    background: linear-gradient(
+        110deg,
+        #b6a0fd,
+        #9878f6
+    ) !important;
+    color: #101629 !important;
+    font-weight: 700;
+}
+
+/* Filter hover */
+main:has(.card-header-pills)
+.card-header-pills .nav-link:not(.active):hover {
+    background: #293550;
+    color: #ffffff !important;
+}
+
+/* Filter count badges */
+main:has(.card-header-pills)
+.card-header-pills .nav-link.active .badge {
+    background: #241b43 !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+
+/* Notification feed spacing */
+main:has(.card-header-pills)
+#notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    background: #101c2e;
+}
+
+/* Individual notifications - no borders */
+main:has(.card-header-pills)
+#notification-list > .list-group-item {
+    background: #14243a !important;
+    color: #f4f0ff !important;
+
+    border: none !important;
+    border-left: none !important;
+    border-bottom: none !important;
+
+    border-radius: 14px !important;
+    padding: 20px !important;
+
+    box-shadow: 0 5px 18px
+        rgba(0,0,0,.12);
+
+    transition:
+        background .2s ease,
+        transform .2s ease,
+        box-shadow .2s ease;
+}
+
+/* Unread notification - subtle highlight */
+main:has(.card-header-pills)
+#notification-list > .list-group-item.bg-primary {
+    background: #1c2c47 !important;
+    border: none !important;
+}
+
+/* Hover */
+main:has(.card-header-pills)
+#notification-list > .list-group-item:hover {
+    background: #20334e !important;
+    transform: translateY(-2px);
+    box-shadow: 0 9px 24px
+        rgba(0,0,0,.18);
+}
+
+/* Notification titles */
+main:has(.card-header-pills)
+#notification-list h6.text-dark {
+    color: #ffffff !important;
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.5;
+}
+
+/* Notification description */
+main:has(.card-header-pills)
+#notification-list p.text-secondary {
+    color: #c8d4e6 !important;
+    line-height: 1.75;
+    font-size: 13px;
+}
+
+/* Notification timestamp */
+main:has(.card-header-pills)
+#notification-list .text-muted {
+    color: #9fb1ca !important;
+}
+
+/* Icon containers */
+main:has(.card-header-pills)
+#notification-list .rounded-circle {
+    border: none !important;
+}
+
+/* Action row - remove divider */
+main:has(.card-header-pills)
+#notification-list .border-top {
+    border-top: none !important;
+    padding-top: 10px !important;
+}
+
+/* Open Task button */
+main:has(.card-header-pills)
+#notification-list .btn-primary {
+    background: linear-gradient(
+        100deg,
+        #c4b5fd,
+        #9878f6
+    ) !important;
+
+    border: none !important;
     border-radius: 8px;
-    padding: 1rem;
-    overflow-x: auto;
+    color: #101629 !important;
+    font-weight: 600;
+    padding: 7px 12px !important;
+}
+
+main:has(.card-header-pills)
+#notification-list .btn-primary:hover {
+    background: #b6a0fd !important;
+}
+
+/* Mark Read button */
+main:has(.card-header-pills)
+#notification-list .btn-outline-secondary {
+    border: none !important;
+    background: #263651;
+    color: #d8caff !important;
+    border-radius: 8px;
+    padding: 7px 11px !important;
+}
+
+main:has(.card-header-pills)
+#notification-list .btn-outline-secondary:hover {
+    background: #3b315f;
+    color: #ffffff !important;
+}
+
+/* 3 Channel Active badge */
+main:has(.card-header-pills)
+#notification-list .badge.bg-light {
+    background: #23344e !important;
+    color: #c5d2e7 !important;
+    border: none !important;
+    padding: 6px 9px;
+}
+
+/* Notification category badges */
+main:has(.card-header-pills)
+#notification-list .badge {
+    border: none !important;
+    border-radius: 7px;
+}
+
+/* Mark All as Read button */
+main:has(.card-header-pills)
+#btn-mark-all-read {
+    border: none !important;
+    background: #282346;
+    color: #d5c5ff !important;
+    border-radius: 9px;
+    padding: 9px 15px;
+}
+
+main:has(.card-header-pills)
+#btn-mark-all-read:hover {
+    background: #3b3060;
+    color: #ffffff !important;
+}
+
+/* My Tasks button */
+main:has(.card-header-pills)
+a.btn-light {
+    background: #24334d !important;
+    border: none !important;
+    color: #e7ddff !important;
+    border-radius: 9px;
+}
+
+main:has(.card-header-pills)
+a.btn-light:hover {
+    background: #344563 !important;
+}
+
+/* Empty notification state */
+main:has(.card-header-pills)
+.card-body .text-center h5 {
+    color: #ffffff !important;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    main:has(.card-header-pills)
+    #notification-list {
+        padding: 10px;
+        gap: 10px;
+    }
+
+    main:has(.card-header-pills)
+    #notification-list > .list-group-item {
+        padding: 15px !important;
+    }
+
+    main:has(.card-header-pills)
+    .card-header-pills {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+}
+
+/* Accessibility */
+@media (prefers-reduced-motion: reduce) {
+    main:has(.card-header-pills)
+    #notification-list > .list-group-item {
+        transition: none;
+    }
+
+    main:has(.card-header-pills)
+    #notification-list > .list-group-item:hover {
+        transform: none;
+    }
+}
+
+/* =====================================
+   TASKHUB NAVBAR ALIGNMENT REPAIR
+   CSS ONLY
+===================================== */
+
+@media (min-width: 992px) {
+
+    header .navbar .container {
+        max-width: 1500px;
+        gap: 12px;
+    }
+
+    header .navbar-collapse {
+        min-width: 0;
+        align-items: center;
+    }
+
+    header .navbar-nav {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 3px;
+        margin-bottom: 0 !important;
+    }
+
+    header .navbar-nav .nav-item {
+        flex: 0 0 auto;
+    }
+
+    header .navbar-nav .nav-link {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: center;
+        gap: 6px;
+
+        white-space: nowrap;
+        font-size: 13px;
+        line-height: 1.3;
+        padding: 10px 8px !important;
+
+        border-radius: 9px;
+    }
+
+    header .navbar-nav .nav-link i {
+        display: inline-block;
+        flex-shrink: 0;
+        margin-right: 0 !important;
+        font-size: 15px;
+        line-height: 1;
+    }
+
+    header .navbar-brand {
+        flex-shrink: 0;
+    }
+
+    header .navbar .dropdown-toggle {
+        white-space: nowrap;
+    }
+}
+
+/* Consistent active navigation */
+header .navbar-nav .nav-link.active {
+    background: rgba(196,181,253,.16) !important;
+    color: #ffffff !important;
+}
+
+/* Responsive navigation */
+@media (max-width: 991px) {
+    header .navbar-nav {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    header .navbar-nav .nav-link {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 10px;
+        white-space: normal;
+    }
+}
+
+/* =====================================
+   PREMIUM BRAND AND DASHBOARD ICONS
+   CSS ONLY
+===================================== */
+
+/* TaskHub navbar logo */
+header .navbar-brand .brand-icon {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 13px !important;
+
+    background: linear-gradient(
+        135deg,
+        #C4B5FD,
+        #9272ED
+    ) !important;
+
+    box-shadow: 0 5px 15px
+        rgba(155,125,246,.22);
+
+    transform: none !important;
+}
+
+header .navbar-brand .brand-icon i {
+    color: #18152C !important;
+    font-size: 21px !important;
+}
+
+/* Dashboard statistic icons */
+main .stat-card-icon {
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px;
+
+    border-radius: 13px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #30264F !important;
+    color: #C4B5FD !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+main .stat-card-icon i {
+    font-size: 21px !important;
+    line-height: 1;
+    color: inherit !important;
+}
+
+/* Pending icon */
+main .stat-card-icon.text-warning,
+main .stat-card-icon.bg-warning-subtle {
+    background: #44351F !important;
+    color: #FCD34D !important;
+}
+
+/* Under-review icon */
+main .stat-card-icon.text-info,
+main .stat-card-icon.bg-info-subtle {
+    background: #193B49 !important;
+    color: #67E8F9 !important;
+}
+
+/* Approved icon */
+main .stat-card-icon.text-success,
+main .stat-card-icon.bg-success-subtle {
+    background: #183F35 !important;
+    color: #86EFAC !important;
+}
+
+/* Page heading icon containers */
+main .bg-primary.bg-opacity-10.rounded-3 {
+    background: #30264F !important;
+    color: #C4B5FD !important;
+    border-radius: 12px !important;
+}
+
+/* Smooth, subtle hover */
+main .card-hoverable:hover .stat-card-icon {
+    transform: scale(1.05);
+}
+
+main .stat-card-icon {
+    transition: transform .2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    main .stat-card-icon {
+        transition: none;
+    }
+}
+
+/* Faculty ID badge - visibility fix */
+body:has(#nav-faculty-link.active)
+main .table tbody td:first-child .badge {
+    background: #35285C !important;
+    color: #E9DDFF !important;
+    border: none !important;
+    padding: 7px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+/* ======================================
+   PERSONAL REMINDERS - MODAL UI FIX
+   DARK PURPLE THEME
+   CSS ONLY
+====================================== */
+
+/* Modal background */
+body:has(#nav-reminders-link.active) .modal-content {
+    background: #14243a !important;
+    color: #f5f0ff !important;
+    border: none !important;
+    border-radius: 18px !important;
+    box-shadow: 0 24px 65px rgba(0,0,0,.35);
+    overflow: hidden;
+}
+
+/* Modal header */
+body:has(#nav-reminders-link.active) .modal-header {
+    background: #272044 !important;
+    border: none !important;
+    padding: 20px 24px;
+}
+
+body:has(#nav-reminders-link.active) .modal-title {
+    color: #ffffff !important;
+    font-weight: 700;
+}
+
+/* Close button */
+body:has(#nav-reminders-link.active) .modal-header .btn-close {
+    filter: invert(1);
+    opacity: .85;
+}
+
+/* Modal body */
+body:has(#nav-reminders-link.active) .modal-body {
+    background: #14243a !important;
+    padding: 24px !important;
+    color: #f5f0ff !important;
+}
+
+/* Labels */
+body:has(#nav-reminders-link.active) .modal .form-label {
+    color: #e4dbff !important;
+    font-weight: 600;
+}
+
+/* Helper text */
+body:has(#nav-reminders-link.active) .modal .text-muted,
+body:has(#nav-reminders-link.active) .modal .text-secondary,
+body:has(#nav-reminders-link.active) .modal .form-text {
+    color: #aebfdb !important;
+}
+
+/* Inputs and textarea */
+body:has(#nav-reminders-link.active) .modal .form-control,
+body:has(#nav-reminders-link.active) .modal .form-select {
+    background: #0c192a !important;
+    color: #ffffff !important;
+    border: 1px solid #354760 !important;
+    border-radius: 9px !important;
+    min-height: 44px;
+}
+
+body:has(#nav-reminders-link.active) .modal textarea {
+    min-height: 90px;
+}
+
+/* Placeholder */
+body:has(#nav-reminders-link.active)
+.modal .form-control::placeholder {
+    color: #91a5c3 !important;
+}
+
+/* Focus */
+body:has(#nav-reminders-link.active) .modal .form-control:focus,
+body:has(#nav-reminders-link.active) .modal .form-select:focus {
+    border-color: #b6a0fd !important;
+    box-shadow: 0 0 0 3px rgba(182,160,253,.16);
+}
+
+/* Date/time picker icon */
+body:has(#nav-reminders-link.active)
+.modal input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+}
+
+/* Dropdown options */
+body:has(#nav-reminders-link.active) .modal option {
+    background: #14243a;
+    color: #ffffff;
+}
+
+/* Modal footer */
+body:has(#nav-reminders-link.active) .modal-footer {
+    background: #102034 !important;
+    border: none !important;
+    padding: 18px 24px;
+}
+
+/* Save Reminder button */
+body:has(#nav-reminders-link.active)
+.modal-footer .btn-primary {
+    background: linear-gradient(100deg,#c4b5fd,#9878f6) !important;
+    color: #101629 !important;
+    border: none !important;
+    border-radius: 9px;
+    font-weight: 600;
+}
+
+/* Cancel button */
+body:has(#nav-reminders-link.active)
+.modal-footer .btn-secondary {
+    background: #32294f !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 9px;
 }
