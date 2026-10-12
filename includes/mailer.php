@@ -143,7 +143,9 @@ class SmtpMailer
             }
 
             if (!$socket) {
-                throw new RuntimeException("Could not connect to SMTP server {$this->host}:{$this->port} ({$errstr})");
+                $connErr = "Could not connect to SMTP server {$this->host}:{$this->port} ({$errstr})";
+                $this->logDiagnostic('SMTP_CONNECT_FAIL', $connErr, ['host' => $this->host, 'port' => (string)$this->port, 'errno' => (string)$errno]);
+                throw new RuntimeException($connErr);
             }
 
             stream_set_timeout($socket, $this->timeout);
@@ -151,7 +153,9 @@ class SmtpMailer
             // Read banner
             $banner = $this->readResponse($socket);
             if (!str_starts_with($banner, '220')) {
-                throw new RuntimeException("Unexpected SMTP greeting banner: {$banner}");
+                $bannerErr = "Unexpected SMTP greeting banner: {$banner}";
+                $this->logDiagnostic('SMTP_REJECT', $bannerErr, ['step' => 'BANNER']);
+                throw new RuntimeException($bannerErr);
             }
 
             // EHLO
@@ -164,7 +168,9 @@ class SmtpMailer
                 $this->sendCommand($socket, "STARTTLS");
                 $starttlsResp = $this->readResponse($socket);
                 if (!str_starts_with($starttlsResp, '220')) {
-                    throw new RuntimeException("STARTTLS command rejected: {$starttlsResp}");
+                    $starttlsErr = "STARTTLS command rejected: {$starttlsResp}";
+                    $this->logDiagnostic('SMTP_REJECT', $starttlsErr, ['step' => 'STARTTLS']);
+                    throw new RuntimeException($starttlsErr);
                 }
 
                 $cryptoMethod = STREAM_CRYPTO_METHOD_TLS_CLIENT;
@@ -177,7 +183,9 @@ class SmtpMailer
 
                 $cryptoSuccess = @stream_socket_enable_crypto($socket, true, $cryptoMethod);
                 if (!$cryptoSuccess) {
-                    throw new RuntimeException("TLS handshake negotiation failed with {$this->host}");
+                    $cryptoErr = "TLS handshake negotiation failed with {$this->host}";
+                    $this->logDiagnostic('SMTP_CONNECT_FAIL', $cryptoErr, ['step' => 'TLS_HANDSHAKE']);
+                    throw new RuntimeException($cryptoErr);
                 }
 
                 // Re-issue EHLO over encrypted socket
@@ -190,19 +198,25 @@ class SmtpMailer
                 $this->sendCommand($socket, "AUTH LOGIN");
                 $authPrompt1 = $this->readResponse($socket);
                 if (!str_starts_with($authPrompt1, '334')) {
-                    throw new RuntimeException("AUTH LOGIN not accepted: {$authPrompt1}");
+                    $authErr1 = "AUTH LOGIN not accepted: {$authPrompt1}";
+                    $this->logDiagnostic('SMTP_AUTH_FAIL', $authErr1, ['step' => 'AUTH_LOGIN']);
+                    throw new RuntimeException($authErr1);
                 }
 
                 $this->sendCommand($socket, base64_encode($this->user));
                 $authPrompt2 = $this->readResponse($socket);
                 if (!str_starts_with($authPrompt2, '334')) {
-                    throw new RuntimeException("SMTP username rejected: {$authPrompt2}");
+                    $authErr2 = "SMTP username rejected: {$authPrompt2}";
+                    $this->logDiagnostic('SMTP_AUTH_FAIL', $authErr2, ['step' => 'AUTH_USER']);
+                    throw new RuntimeException($authErr2);
                 }
 
                 $this->sendCommand($socket, base64_encode($this->pass));
                 $authSuccess = $this->readResponse($socket);
                 if (!str_starts_with($authSuccess, '235')) {
-                    throw new RuntimeException("SMTP authentication failed (credentials rejected)");
+                    $authErr3 = "SMTP authentication failed (credentials rejected): {$authSuccess}";
+                    $this->logDiagnostic('SMTP_AUTH_FAIL', $authErr3, ['step' => 'AUTH_PASS']);
+                    throw new RuntimeException($authErr3);
                 }
             }
 
@@ -210,21 +224,27 @@ class SmtpMailer
             $this->sendCommand($socket, "MAIL FROM:<{$this->fromEmail}>");
             $mailFromResp = $this->readResponse($socket);
             if (!str_starts_with($mailFromResp, '250')) {
-                throw new RuntimeException("MAIL FROM rejected: {$mailFromResp}");
+                $mailFromErr = "MAIL FROM rejected: {$mailFromResp}";
+                $this->logDiagnostic('SMTP_REJECT', $mailFromErr, ['step' => 'MAIL_FROM', 'from' => $this->fromEmail]);
+                throw new RuntimeException($mailFromErr);
             }
 
             // RCPT TO
             $this->sendCommand($socket, "RCPT TO:<{$toEmail}>");
             $rcptToResp = $this->readResponse($socket);
             if (!str_starts_with($rcptToResp, '250') && !str_starts_with($rcptToResp, '251')) {
-                throw new RuntimeException("Recipient rejected by SMTP server: {$rcptToResp}");
+                $rcptErr = "Recipient rejected by SMTP server: {$rcptToResp}";
+                $this->logDiagnostic('SMTP_REJECT', $rcptErr, ['step' => 'RCPT_TO', 'to' => $toEmail]);
+                throw new RuntimeException($rcptErr);
             }
 
             // DATA
             $this->sendCommand($socket, "DATA");
             $dataPrompt = $this->readResponse($socket);
             if (!str_starts_with($dataPrompt, '354')) {
-                throw new RuntimeException("DATA prompt failed: {$dataPrompt}");
+                $dataErr = "DATA prompt failed: {$dataPrompt}";
+                $this->logDiagnostic('SMTP_REJECT', $dataErr, ['step' => 'DATA']);
+                throw new RuntimeException($dataErr);
             }
 
             // Construct multipart message
@@ -233,8 +253,16 @@ class SmtpMailer
             $this->sendCommand($socket, $mimeMessage . "\r\n.");
             $dataResult = $this->readResponse($socket);
             if (!str_starts_with($dataResult, '250')) {
-                throw new RuntimeException("Message transmission rejected: {$dataResult}");
+                $transErr = "Message transmission rejected: {$dataResult}";
+                $this->logDiagnostic('SMTP_REJECT', $transErr, ['step' => 'DATA_PAYLOAD', 'to' => $toEmail]);
+                throw new RuntimeException($transErr);
             }
+
+            // Record safe delivery acceptance
+            $this->logDiagnostic('SMTP_ACCEPTED', "Message delivery accepted by SMTP server for {$toEmail}: {$dataResult}", [
+                'recipient' => $toEmail,
+                'response'  => $dataResult
+            ]);
 
             // QUIT
             $this->sendCommand($socket, "QUIT");
@@ -254,6 +282,7 @@ class SmtpMailer
 
             $sanitizedError = $this->sanitizeError($e->getMessage());
             error_log("[CSEDepartmentTaskHub Mailer] SMTP delivery failure to {$toEmail}: {$sanitizedError}");
+            $this->logDiagnostic('SMTP_DELIVERY_FAIL', "SMTP delivery failure to {$toEmail}: {$sanitizedError}", ['recipient' => $toEmail]);
 
             return [
                 'success'   => false,
@@ -408,14 +437,55 @@ class SmtpMailer
     }
 
     /**
+     * Safely logs SMTP events and diagnostic details to uploads/logs/mail.log.
+     * Never logs sensitive passwords or App Passwords.
+     */
+    private function logDiagnostic(string $type, string $message, array $context = []): void
+    {
+        $logDir = dirname(__DIR__) . '/uploads/logs';
+        if (!is_dir($logDir)) {
+            @mkdir($logDir, 0755, true);
+        }
+
+        $logFile = $logDir . '/mail.log';
+        $timestamp = date('Y-m-d H:i:s');
+        $cleanMsg = $this->sanitizeError($message);
+
+        $contextStr = '';
+        if (!empty($context)) {
+            $parts = [];
+            foreach ($context as $k => $v) {
+                if (is_scalar($v)) {
+                    $parts[] = "{$k}=" . $this->sanitizeError((string)$v);
+                }
+            }
+            if (!empty($parts)) {
+                $contextStr = ' | ' . implode(', ', $parts);
+            }
+        }
+
+        $entry = sprintf("[%s] [%s] %s%s\n", $timestamp, $type, $cleanMsg, $contextStr);
+        @file_put_contents($logFile, $entry, FILE_APPEND | LOCK_EX);
+    }
+
+    /**
      * Strips any sensitive credentials from error messages before recording
      */
     private function sanitizeError(string $msg): string
     {
         if (!empty($this->pass)) {
             $msg = str_replace($this->pass, '********', $msg);
+            $msg = str_replace(urlencode($this->pass), '********', $msg);
+            $msg = str_replace(base64_encode($this->pass), '********', $msg);
         }
-        if (!empty($this->user)) {
+        if (defined('SMTP_PASS') && !empty(SMTP_PASS)) {
+            $msg = str_replace(SMTP_PASS, '********', $msg);
+            $rawNoSpace = str_replace(' ', '', SMTP_PASS);
+            if (!empty($rawNoSpace)) {
+                $msg = str_replace($rawNoSpace, '********', $msg);
+            }
+        }
+        if (!empty($this->user) && strlen($this->user) > 3) {
             $msg = str_replace($this->user, '***USER***', $msg);
         }
         return $msg;

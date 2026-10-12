@@ -135,8 +135,13 @@ function notify_user(
             $mailer = new SmtpMailer();
             $emailRes = $mailer->send($recipient['email'], $recipient['full_name'], $emailSubject, $htmlBody, $plainTextBody);
 
+            $emailStatus = 'failed';
+            if ($emailRes['success']) {
+                $emailStatus = ($emailRes['driver'] === 'log') ? 'logged' : 'sent';
+            }
+
             $result['email'] = [
-                'status'    => $emailRes['success'] ? 'sent' : 'failed',
+                'status'    => $emailStatus,
                 'driver'    => $emailRes['driver'],
                 'recipient' => $recipient['email'],
                 'error'     => $emailRes['error']

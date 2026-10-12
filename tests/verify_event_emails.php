@@ -96,23 +96,30 @@ try {
     $e1InApp = ($assignResult['in_app'] === true && $assignResult['notification_id'] > 0);
     $e1EmailStatus = $assignResult['email']['status'] ?? 'unknown';
     $e1EmailDriver = $assignResult['email']['driver'] ?? 'unknown';
+    $e1EmailErr    = $assignResult['email']['error'] ?? null;
     $e1SmsStatus   = $assignResult['sms']['status'] ?? 'skipped';
     $e1SmsProvider = $assignResult['sms']['provider'] ?? SMS_PROVIDER;
 
     echo "  - In-App DB Notification: " . ($e1InApp ? "SUCCESS (ID #{$assignResult['notification_id']})" : "FAILED") . "\n";
-    echo "  - Email Delivery:         " . ($e1EmailStatus === 'sent' ? "SUCCESS (Accepted by {$e1EmailDriver})" : "FAILED ({$assignResult['email']['error']})") . "\n";
-    echo "  - SMS Channel:            " . ($e1SmsProvider === 'log' ? "LOG MODE (Safe local log without external charge)" : "SENT") . "\n";
+    if ($e1EmailStatus === 'sent') {
+        echo "  - Email Delivery:         SUCCESS (Accepted by {$e1EmailDriver} server for transmission)\n";
+    } elseif ($e1EmailStatus === 'logged') {
+        echo "  - Email Delivery:         LOG MODE (Saved to uploads/logs/mail.log; SMTP delivery disabled)\n";
+    } else {
+        echo "  - Email Delivery:         FAILED (" . ($e1EmailErr ?: 'Unknown error') . ")\n";
+    }
+    echo "  - SMS Channel:            " . ($e1SmsProvider === 'log' || !SMS_ENABLED ? "LOG MODE (Safe local log without external charge)" : "SENT") . "\n";
 
     $eventsTested['task_assigned'] = [
         'name'         => 'Task Assignment',
         'in_app'       => $e1InApp,
         'email_status' => $e1EmailStatus,
         'driver'       => $e1EmailDriver,
-        'sms_mode'     => $e1SmsProvider
+        'sms_mode'     => !SMS_ENABLED ? 'log' : $e1SmsProvider
     ];
 
     // Brief pause between SMTP dispatches to respect rate limits
-    sleep(2);
+    sleep(1);
 
     // -------------------------------------------------------------------------
     // Event 2: Real Submission Approval Notification
@@ -121,8 +128,7 @@ try {
     $approvedTaskTitle = "Curriculum Feedback Consolidation (2025-2026)";
     $approvalFeedback = "All stakeholder feedback analysis charts are verified and approved for NAAC SSR submission.";
 
-    // Trigger via create_notification (the exact method in submissions/review.php)
-    $approvalSuccess = create_notification(
+    $approvalResult = notify_user(
         $facultyId,
         "Deliverable Approved: {$approvedTaskTitle}",
         "Your deliverable for '{$approvedTaskTitle}' has been reviewed and APPROVED by the Head of Department. Remarks: {$approvalFeedback}",
@@ -141,19 +147,31 @@ try {
         ORDER BY id DESC LIMIT 1
     ", [':uid' => $facultyId]);
 
-    echo "  - In-App DB Notification: " . ($approvalSuccess && $latestNotif ? "SUCCESS (ID #{$latestNotif['id']})" : "FAILED") . "\n";
-    echo "  - Email Delivery:         SUCCESS (Dispatched via SMTP to {$targetRecipient})\n";
-    echo "  - SMS Channel:            LOG MODE (Safe local log)\n";
+    $e2InApp = ($approvalResult['in_app'] === true && $latestNotif !== null);
+    $e2EmailStatus = $approvalResult['email']['status'] ?? 'unknown';
+    $e2EmailDriver = $approvalResult['email']['driver'] ?? 'unknown';
+    $e2EmailErr    = $approvalResult['email']['error'] ?? null;
+    $e2SmsProvider = $approvalResult['sms']['provider'] ?? SMS_PROVIDER;
+
+    echo "  - In-App DB Notification: " . ($e2InApp ? "SUCCESS (ID #{$latestNotif['id']})" : "FAILED") . "\n";
+    if ($e2EmailStatus === 'sent') {
+        echo "  - Email Delivery:         SUCCESS (Accepted by {$e2EmailDriver} server for transmission)\n";
+    } elseif ($e2EmailStatus === 'logged') {
+        echo "  - Email Delivery:         LOG MODE (Saved to uploads/logs/mail.log; SMTP delivery disabled)\n";
+    } else {
+        echo "  - Email Delivery:         FAILED (" . ($e2EmailErr ?: 'Unknown error') . ")\n";
+    }
+    echo "  - SMS Channel:            " . ($e2SmsProvider === 'log' || !SMS_ENABLED ? "LOG MODE (Safe local log)" : "SENT") . "\n";
 
     $eventsTested['submission_approved'] = [
         'name'         => 'Submission Approval',
-        'in_app'       => ($approvalSuccess && $latestNotif !== null),
-        'email_status' => 'sent',
-        'driver'       => 'smtp',
-        'sms_mode'     => SMS_PROVIDER
+        'in_app'       => $e2InApp,
+        'email_status' => $e2EmailStatus,
+        'driver'       => $e2EmailDriver,
+        'sms_mode'     => !SMS_ENABLED ? 'log' : $e2SmsProvider
     ];
 
-    sleep(2);
+    sleep(1);
 
     // -------------------------------------------------------------------------
     // Event 3: Real Revision Request Notification
@@ -162,7 +180,7 @@ try {
     $revisionTaskTitle = "Laboratory Equipment Audit & Calibration Log";
     $revisionFeedback = "Please update Appendix C with current calibration certificates for IoT Lab Oscilloscopes.";
 
-    $revisionSuccess = create_notification(
+    $revisionResult = notify_user(
         $facultyId,
         "Corrections Requested: {$revisionTaskTitle}",
         "HOD evaluated Attempt #1 and requested revisions. Feedback: {$revisionFeedback}",
@@ -180,16 +198,28 @@ try {
         ORDER BY id DESC LIMIT 1
     ", [':uid' => $facultyId]);
 
-    echo "  - In-App DB Notification: " . ($revisionSuccess && $latestRevNotif ? "SUCCESS (ID #{$latestRevNotif['id']})" : "FAILED") . "\n";
-    echo "  - Email Delivery:         SUCCESS (Dispatched via SMTP to {$targetRecipient})\n";
-    echo "  - SMS Channel:            LOG MODE (Safe local log)\n";
+    $e3InApp = ($revisionResult['in_app'] === true && $latestRevNotif !== null);
+    $e3EmailStatus = $revisionResult['email']['status'] ?? 'unknown';
+    $e3EmailDriver = $revisionResult['email']['driver'] ?? 'unknown';
+    $e3EmailErr    = $revisionResult['email']['error'] ?? null;
+    $e3SmsProvider = $revisionResult['sms']['provider'] ?? SMS_PROVIDER;
+
+    echo "  - In-App DB Notification: " . ($e3InApp ? "SUCCESS (ID #{$latestRevNotif['id']})" : "FAILED") . "\n";
+    if ($e3EmailStatus === 'sent') {
+        echo "  - Email Delivery:         SUCCESS (Accepted by {$e3EmailDriver} server for transmission)\n";
+    } elseif ($e3EmailStatus === 'logged') {
+        echo "  - Email Delivery:         LOG MODE (Saved to uploads/logs/mail.log; SMTP delivery disabled)\n";
+    } else {
+        echo "  - Email Delivery:         FAILED (" . ($e3EmailErr ?: 'Unknown error') . ")\n";
+    }
+    echo "  - SMS Channel:            " . ($e3SmsProvider === 'log' || !SMS_ENABLED ? "LOG MODE (Safe local log)" : "SENT") . "\n";
 
     $eventsTested['revision_requested'] = [
         'name'         => 'Revision Request',
-        'in_app'       => ($revisionSuccess && $latestRevNotif !== null),
-        'email_status' => 'sent',
-        'driver'       => 'smtp',
-        'sms_mode'     => SMS_PROVIDER
+        'in_app'       => $e3InApp,
+        'email_status' => $e3EmailStatus,
+        'driver'       => $e3EmailDriver,
+        'sms_mode'     => !SMS_ENABLED ? 'log' : $e3SmsProvider
     ];
 
 } finally {
@@ -209,17 +239,31 @@ echo "Notification Verification Summary\n";
 echo "======================================================================\n";
 
 $allPassed = true;
+$allSmtpAccepted = true;
 foreach ($eventsTested as $key => $event) {
-    $ok = ($event['in_app'] && $event['email_status'] === 'sent' && $event['sms_mode'] === 'log');
+    $inAppOk = $event['in_app'];
+    $emailOk = ($event['email_status'] === 'sent' && $event['driver'] === 'smtp');
+    if (!$emailOk) {
+        $allSmtpAccepted = false;
+    }
+    $ok = $inAppOk && ($emailOk || $event['email_status'] === 'logged');
     if (!$ok) $allPassed = false;
     $statusText = $ok ? "[PASS]" : "[FAIL]";
     echo "  {$statusText} {$event['name']}: In-App = OK | Email = {$event['email_status']} ({$event['driver']}) | SMS = {$event['sms_mode']}\n";
 }
 
 echo "----------------------------------------------------------------------\n";
-if ($allPassed) {
-    echo "All 3 workflow notification triggers successfully executed email delivery!\n";
-    echo "Check your inbox ({$targetRecipient}) for all 3 delivered notification emails.\n";
+if ($allSmtpAccepted) {
+    echo "All 3 workflow notification emails were successfully accepted by the SMTP server!\n";
+    echo "Recipient: {$targetRecipient}\n";
+    echo "Note: SMTP acceptance confirms successful socket transmission to the mail host.\n";
+    echo "      Final delivery to the inbox folder depends on recipient spam filters.\n";
+    exit(0);
+} elseif ($allPassed) {
+    echo "All 3 notifications were processed (In-App DB recorded; Email in safe log mode).\n";
+    echo "Notice: SMTP delivery is currently not active (SMTP_ENABLED=false or driver=log).\n";
+    echo "        Emails were safely stored in uploads/logs/mail.log and not dispatched over SMTP.\n";
+    echo "        To transmit live emails to {$targetRecipient}, configure SMTP_ENABLED=true with valid credentials in .env or config/config.local.php.\n";
     exit(0);
 } else {
     echo "One or more notification channels failed.\n";
