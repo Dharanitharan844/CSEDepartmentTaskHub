@@ -1,377 +1,645 @@
 <?php
-/**
- * CSE Department TaskHub - Foundation Dashboard & Diagnostic Entrypoint
- * 
- * PHP version 8.2+
- * Foundation landing page verifying PHP 8.2, PDO MySQL, safe configuration,
- * upload directories and schema readiness.
- */
-
 declare(strict_types=1);
 
+/**
+ * CSE Department TaskHub
+ * Professional Faculty and HOD Dashboard
+ * PHP 8.2 | Bootstrap 5.3 | MySQL
+ */
+
 require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/includes/db.php';
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/auth.php';
 
-$pageTitle = 'Foundation Status & Diagnostics';
-$activeNav = 'home';
-
-// Diagnostic checks
-$phpVersion = PHP_VERSION;
-$phpSufficient = version_compare($phpVersion, '8.2.0', '>=');
-$pdoMysqlLoaded = extension_loaded('pdo_mysql');
-$uploadsWritable = is_dir(UPLOADS_PATH) && is_writable(UPLOADS_PATH);
-
-// Auto-initialize DB and import schema if running in development and tables are missing
+// Preserve existing development initialization.
 if (APP_ENV === 'development') {
     require_once __DIR__ . '/database/init_db.php';
     run_database_init();
 }
 
-// Database health check
-$dbHealth = check_db_health();
+$pageTitle = 'Dashboard';
+$activeNav = 'home';
 
-// Target 14 corrected schema tables
-$expectedTables = [
-    'roles'              => 'System access roles (ADMIN, FACULTY, HOD) defining system permissions',
-    'users'              => 'Core authentication credentials, status (active/inactive/suspended), and identities',
-    'user_roles'         => 'Dedicated mapping linking users to system roles (ADMIN, FACULTY, HOD)',
-    'faculty_profiles'   => 'Academic designations, employee IDs, department, and faculty details (FACULTY/HOD only)',
-    'responsibilities'   => 'Master dictionary for faculty portfolios (Advisor, Exam Coord, Timetable Coord, etc.)',
-    'faculty_roles'      => 'Dedicated mapping linking faculty profiles to departmental academic responsibilities',
-    'tasks'              => 'Department tasks with categories, priorities, due dates, and lifecycle statuses',
-    'task_assignments'   => 'Junction linking tasks to faculty members with acknowledgment state and remarks',
-    'task_submissions'   => 'Deliverable submissions referencing task_assignments with attempt number, type & review status',
-    'task_attachments'   => 'Supporting documents, evidence deliverables, and templates linked to tasks or submissions',
-    'task_comments'      => 'Threaded comments and discussion records per departmental task',
-    'notifications'      => 'In-app alerts for assignments, due dates, review updates, and system notices',
-    'personal_reminders' => 'Individual faculty reminders, personal deadlines, and custom calendar alerts',
-    'activity_logs'      => 'Audit trail recording user actions, entity targets, JSON payloads, and IP addresses'
-];
+$loggedIn = is_logged_in();
+$isManager = $loggedIn && (is_hod() || is_admin());
+
+$userName = $loggedIn
+    ? (current_user()['full_name'] ?? 'Faculty Member')
+    : 'Guest';
+
+$stats = [];
+$statsError = false;
+
+/*
+ * Fetch real statistics.
+ * Never display hardcoded task counts.
+ */
+if ($loggedIn) {
+    try {
+        if ($isManager) {
+
+            // HOD / Admin overview
+            $stats = [
+                [
+                    'title' => 'Department Tasks',
+                    'count' => (int) db_fetch_value(
+                        'SELECT COUNT(*) FROM tasks'
+                    ),
+                    'icon' => 'bi-list-task',
+                    'color' => 'purple'
+                ],
+                [
+                    'title' => 'Faculty Members',
+                    'count' => (int) db_fetch_value(
+                        'SELECT COUNT(*) FROM faculty_profiles'
+                    ),
+                    'icon' => 'bi-people',
+                    'color' => 'cyan'
+                ],
+                [
+                    'title' => 'Task Assignments',
+                    'count' => (int) db_fetch_value(
+                        'SELECT COUNT(*) FROM task_assignments'
+                    ),
+                    'icon' => 'bi-clipboard-check',
+                    'color' => 'amber'
+                ],
+                [
+                    'title' => 'Pending Reviews',
+                    'count' => (int) db_fetch_value(
+                        "SELECT COUNT(*)
+                         FROM task_submissions ts
+                         WHERE ts.review_status = 'PENDING_REVIEW'
+                         AND ts.attempt_number = (
+                             SELECT MAX(ts2.attempt_number)
+                             FROM task_submissions ts2
+                             WHERE ts2.assignment_id =
+                                   ts.assignment_id
+                         )"
+                    ),
+                    'icon' => 'bi-hourglass-split',
+                    'color' => 'green'
+                ]
+            ];
+
+        } else {
+
+            // Faculty overview: only their assignments
+            $userId = current_user_id();
+
+            $summary = db_fetch_one(
+                "SELECT
+                    COUNT(DISTINCT ta.id) AS total_tasks,
+
+                    COUNT(DISTINCT CASE
+                        WHEN latest_sub.id IS NULL
+                        OR latest_sub.review_status =
+                            'REVISION_REQUIRED'
+                        THEN ta.id END
+                    ) AS action_needed,
+
+                    COUNT(DISTINCT CASE
+                        WHEN latest_sub.review_status =
+                            'PENDING_REVIEW'
+                        THEN ta.id END
+                    ) AS under_review,
+
+                    COUNT(DISTINCT CASE
+                        WHEN latest_sub.review_status =
+                            'APPROVED'
+                        THEN ta.id END
+                    ) AS approved
+
+                 FROM task_assignments ta
+
+                 LEFT JOIN (
+                     SELECT ts1.*
+                     FROM task_submissions ts1
+                     JOIN (
+                         SELECT
+                             assignment_id,
+                             MAX(attempt_number) AS max_attempt
+                         FROM task_submissions
+                         GROUP BY assignment_id
+                     ) ts2
+                     ON ts1.assignment_id = ts2.assignment_id
+                     AND ts1.attempt_number = ts2.max_attempt
+                 ) latest_sub
+                 ON latest_sub.assignment_id = ta.id
+
+                 WHERE ta.assigned_to = :uid",
+                [':uid' => $userId]
+            ) ?: [];
+
+            $stats = [
+                [
+                    'title' => 'Assigned Tasks',
+                    'count' => (int) ($summary['total_tasks'] ?? 0),
+                    'icon' => 'bi-clipboard2-check',
+                    'color' => 'purple'
+                ],
+                [
+                    'title' => 'Action Needed',
+                    'count' => (int) ($summary['action_needed'] ?? 0),
+                    'icon' => 'bi-clock-history',
+                    'color' => 'amber'
+                ],
+                [
+                    'title' => 'Under Review',
+                    'count' => (int) ($summary['under_review'] ?? 0),
+                    'icon' => 'bi-hourglass-split',
+                    'color' => 'cyan'
+                ],
+                [
+                    'title' => 'Approved',
+                    'count' => (int) ($summary['approved'] ?? 0),
+                    'icon' => 'bi-check-circle',
+                    'color' => 'green'
+                ]
+            ];
+        }
+
+    } catch (Throwable $exception) {
+        error_log(
+            'Dashboard statistics error: ' .
+            $exception->getMessage()
+        );
+
+        $statsError = true;
+        $stats = [];
+    }
+}
 
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<!-- Hero Banner -->
-<div class="p-4 p-md-5 mb-4 rounded-3 text-white bg-dark-navy shadow-sm position-relative overflow-hidden">
-    <div class="row align-items-center position-relative" style="z-index: 1;">
-        <div class="col-lg-8">
-            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 mb-3 rounded-pill bg-primary bg-opacity-25 text-info-emphasis border border-primary border-opacity-25 small">
-                <i class="bi bi-mortarboard-fill"></i>
-                <span>Department of Computer Science & Engineering</span>
-            </div>
-            <h1 class="display-6 fw-bold mb-2">CSE Department TaskHub</h1>
-            <p class="lead text-light text-opacity-75 mb-4">
-                Unified academic task management, faculty committee allocations, accreditation artifact submissions, and departmental audit trail.
-            </p>
-            <div class="d-flex flex-wrap gap-2">
-                <a href="<?= base_url('submissions/index.php') ?>" class="btn btn-primary px-3 py-2 fw-medium">
-                    <i class="bi bi-file-earmark-arrow-up me-1"></i> Faculty Submissions
-                </a>
-                <a href="<?= base_url('submissions/review.php') ?>" class="btn btn-warning px-3 py-2 fw-medium text-dark">
-                    <i class="bi bi-clipboard2-check me-1"></i> HOD Review Portal
-                </a>
-                <a href="<?= base_url('faculty.php') ?>" class="btn btn-outline-info px-3 py-2 fw-medium">
-                    <i class="bi bi-people me-1"></i> Faculty Directory
-                </a>
-                <a href="<?= base_url('login.php') ?>" class="btn btn-outline-light px-3 py-2 fw-medium">
-                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In / Switch Role
-                </a>
-                <a href="#schema-model" class="btn btn-outline-light px-3 py-2 fw-medium">
-                    <i class="bi bi-database me-1"></i> 14 Schema Entities
-                </a>
-            </div>
-        </div>
-        <div class="col-lg-4 d-none d-lg-block text-end">
-            <div class="p-3 bg-white bg-opacity-10 rounded-4 border border-white border-opacity-10 text-start shadow-sm">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-uppercase small text-light text-opacity-75 fw-semibold">Branch</span>
-                    <span class="badge bg-info text-dark font-monospace">alex</span>
-                </div>
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <span class="text-uppercase small text-light text-opacity-75 fw-semibold">Stack</span>
-                    <span class="badge bg-light text-dark">PHP 8.2 &bull; PDO &bull; BS5</span>
-                </div>
-                <div class="d-flex align-items-center justify-content-between">
-                    <span class="text-uppercase small text-light text-opacity-75 fw-semibold">Database</span>
-                    <span class="badge bg-primary"><?= e(DB_NAME) ?></span>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+<style>
+/* ==========================================
+   TASKHUB PREMIUM DASHBOARD
+   Smart Faculty Inspired Theme
+========================================== */
 
-<!-- Foundation Diagnostics Grid -->
-<div id="foundation-status" class="row g-3 mb-4">
-    <!-- PHP Version Card -->
-    <div class="col-md-6 col-xl-3">
-        <div class="card h-100 card-hoverable">
-            <div class="card-body">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <span class="stat-card-icon <?= $phpSufficient ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' ?>">
-                        <i class="bi bi-code-slash"></i>
-                    </span>
-                    <span class="badge <?= $phpSufficient ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' ?>">
-                        <?= $phpSufficient ? 'Compatible' : 'Upgrade Required' ?>
-                    </span>
-                </div>
-                <h6 class="card-subtitle text-muted mb-1">PHP Runtime</h6>
-                <h4 class="card-title fw-bold mb-1 font-monospace fs-5">v<?= e($phpVersion) ?></h4>
-                <p class="card-text text-muted small mb-0">Target requirement: PHP 8.2+</p>
-            </div>
-        </div>
-    </div>
+#taskhub-dashboard {
+    color: #f5f3ff;
+}
 
-    <!-- PDO Driver Card -->
-    <div class="col-md-6 col-xl-3">
-        <div class="card h-100 card-hoverable">
-            <div class="card-body">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <span class="stat-card-icon <?= $pdoMysqlLoaded ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' ?>">
-                        <i class="bi bi-cpu"></i>
-                    </span>
-                    <span class="badge <?= $pdoMysqlLoaded ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' ?>">
-                        <?= $pdoMysqlLoaded ? 'Loaded' : 'Missing' ?>
-                    </span>
-                </div>
-                <h6 class="card-subtitle text-muted mb-1">PDO MySQL Extension</h6>
-                <h4 class="card-title fw-bold mb-1 fs-5"><?= $pdoMysqlLoaded ? 'pdo_mysql Active' : 'Extension Disabled' ?></h4>
-                <p class="card-text text-muted small mb-0">Prepared statement emulation disabled</p>
-            </div>
-        </div>
-    </div>
+/* Welcome section */
+#taskhub-dashboard .welcome-panel {
+    background: linear-gradient(
+        115deg,
+        #242044,
+        #44336f
+    );
 
-    <!-- Database Connection Card -->
-    <div class="col-md-6 col-xl-3">
-        <div class="card h-100 card-hoverable">
-            <div class="card-body">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <span class="stat-card-icon <?= $dbHealth['connected'] ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning' ?>">
-                        <i class="bi bi-database-check"></i>
-                    </span>
-                    <span class="badge <?= $dbHealth['connected'] ? 'bg-success-subtle text-success-emphasis' : 'bg-warning-subtle text-warning-emphasis' ?>">
-                        <?= $dbHealth['connected'] ? 'Connected' : 'Pending Setup' ?>
-                    </span>
+    padding: 38px;
+    border-radius: 18px;
+    margin-bottom: 28px;
+}
+
+#taskhub-dashboard .welcome-label {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: #d0c0ff;
+    font-weight: 700;
+}
+
+#taskhub-dashboard .welcome-title {
+    font-size: clamp(26px, 3vw, 38px);
+    font-weight: 700;
+    color: #ffffff !important;
+    margin: 15px 0 12px;
+}
+
+#taskhub-dashboard .welcome-description {
+    color: #d0cbe5;
+    font-size: 15px;
+    line-height: 1.7;
+    max-width: 680px;
+}
+
+/* Section headings */
+#taskhub-dashboard .section-heading {
+    color: #ffffff !important;
+    font-size: 19px;
+    font-weight: 700;
+    margin-bottom: 18px;
+}
+
+/* Statistics */
+#taskhub-dashboard .stat-box {
+    background: #122235;
+    padding: 24px;
+    border-radius: 15px;
+    height: 100%;
+    border: 1px solid rgba(196,181,253,.10);
+}
+
+#taskhub-dashboard .stat-icon {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    font-size: 21px;
+    margin-bottom: 18px;
+}
+
+#taskhub-dashboard .purple {
+    background: #332650;
+    color: #c4b5fd;
+}
+
+#taskhub-dashboard .amber {
+    background: #44351f;
+    color: #fcd34d;
+}
+
+#taskhub-dashboard .cyan {
+    background: #193b49;
+    color: #67e8f9;
+}
+
+#taskhub-dashboard .green {
+    background: #183f35;
+    color: #86efac;
+}
+
+#taskhub-dashboard .stat-number {
+    font-size: 30px;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+#taskhub-dashboard .stat-title {
+    color: #b9c8df;
+    font-size: 14px;
+    margin-top: 4px;
+}
+
+/* Action cards */
+#taskhub-dashboard .quick-action {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: #182a42;
+    padding: 20px;
+    border-radius: 13px;
+    color: #ece5ff !important;
+    text-decoration: none;
+    height: 100%;
+    transition: background .2s ease;
+}
+
+#taskhub-dashboard .quick-action:hover {
+    background: #302b52;
+}
+
+#taskhub-dashboard .quick-action i {
+    font-size: 22px;
+    color: #c4b5fd;
+}
+
+#taskhub-dashboard .quick-action span {
+    font-weight: 600;
+}
+
+#taskhub-dashboard .quick-action .bi-arrow-up-right {
+    margin-left: auto;
+    font-size: 15px;
+}
+
+/* Hero action button */
+#taskhub-dashboard .hero-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #b6a0fd;
+    padding: 11px 19px;
+    color: #14132a !important;
+    font-weight: 700;
+    text-decoration: none;
+    border-radius: 10px;
+}
+
+#taskhub-dashboard .hero-btn:hover {
+    background: #d0c2ff;
+}
+
+/* Information */
+#taskhub-dashboard .dashboard-note {
+    background: #192940;
+    border-radius: 12px;
+    padding: 18px;
+    color: #c0d0e5;
+    line-height: 1.6;
+}
+
+/* Mobile */
+@media (max-width: 767px) {
+    #taskhub-dashboard .welcome-panel {
+        padding: 25px;
+    }
+
+    #taskhub-dashboard .welcome-title {
+        font-size: 27px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #taskhub-dashboard .quick-action {
+        transition: none;
+    }
+}
+</style>
+
+<div id="taskhub-dashboard">
+
+    <!-- Welcome Banner -->
+    <section class="welcome-panel">
+
+        <div class="row align-items-center g-3">
+
+            <div class="col-lg-9">
+
+                <div class="welcome-label">
+                    <i class="bi bi-mortarboard-fill me-2"></i>
+                    Department of Computer Science &amp; Engineering
                 </div>
-                <h6 class="card-subtitle text-muted mb-1">MySQL / MariaDB</h6>
-                <h4 class="card-title fw-bold mb-1 fs-5">
-                    <?= $dbHealth['connected'] ? 'Host: ' . e(DB_HOST) : 'Not Connected' ?>
-                </h4>
-                <p class="card-text text-muted small mb-0">
-                    <?= $dbHealth['connected'] ? 'Tables found: ' . count($dbHealth['tables']) : 'Ready for database/schema.sql' ?>
+
+                <h1 class="welcome-title">
+
+                    <?php if ($loggedIn): ?>
+
+                        Welcome back,
+                        <?= e($userName) ?>
+
+                    <?php else: ?>
+
+                        CSE Department TaskHub
+
+                    <?php endif; ?>
+
+                </h1>
+
+                <p class="welcome-description mb-0">
+
+                    <?php if (!$loggedIn): ?>
+
+                        A unified platform to manage department
+                        tasks, faculty responsibilities, submissions,
+                        reviews and notifications.
+
+                    <?php elseif ($isManager): ?>
+
+                        Manage departmental responsibilities,
+                        monitor task assignments and review
+                        faculty submissions.
+
+                    <?php else: ?>
+
+                        Manage your assigned tasks, submit
+                        deliverables and stay updated with
+                        departmental activities.
+
+                    <?php endif; ?>
+
                 </p>
+
+            </div>
+
+            <div class="col-lg-3 text-lg-end">
+
+                <?php if (!$loggedIn): ?>
+
+                    <a href="<?= base_url('login.php') ?>"
+                       class="hero-btn">
+                        <i class="bi bi-box-arrow-in-right"></i>
+                        Sign In
+                    </a>
+
+                <?php elseif ($isManager): ?>
+
+                    <a href="<?= base_url('submissions/review.php') ?>"
+                       class="hero-btn">
+                        <i class="bi bi-clipboard-check"></i>
+                        Review Work
+                    </a>
+
+                <?php else: ?>
+
+                    <a href="<?= base_url('submissions/index.php') ?>"
+                       class="hero-btn">
+                        <i class="bi bi-list-check"></i>
+                        My Tasks
+                    </a>
+
+                <?php endif; ?>
+
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- Uploads Folder Card -->
-    <div class="col-md-6 col-xl-3">
-        <div class="card h-100 card-hoverable">
-            <div class="card-body">
-                <div class="d-flex align-items-center justify-content-between mb-3">
-                    <span class="stat-card-icon <?= $uploadsWritable ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' ?>">
-                        <i class="bi bi-folder-check"></i>
-                    </span>
-                    <span class="badge <?= $uploadsWritable ? 'bg-success-subtle text-success-emphasis' : 'bg-danger-subtle text-danger-emphasis' ?>">
-                        <?= $uploadsWritable ? 'Writable' : 'Read-Only' ?>
-                    </span>
+    <!-- Dashboard Statistics -->
+    <?php if ($loggedIn): ?>
+
+    <section class="mb-5">
+
+        <h2 class="section-heading">
+            <?= $isManager
+                ? 'Department Overview'
+                : 'My Work Overview' ?>
+        </h2>
+
+        <?php if (!$statsError): ?>
+
+            <div class="row g-3">
+
+                <?php foreach ($stats as $stat): ?>
+
+                    <div class="col-sm-6 col-xl-3">
+
+                        <div class="stat-box">
+
+                            <div class="stat-icon <?= e($stat['color']) ?>">
+                                <i class="bi <?= e($stat['icon']) ?>"></i>
+                            </div>
+
+                            <div class="stat-number">
+                                <?= number_format($stat['count']) ?>
+                            </div>
+
+                            <div class="stat-title">
+                                <?= e($stat['title']) ?>
+                            </div>
+
+                        </div>
+                    </div>
+
+                <?php endforeach; ?>
+
+            </div>
+
+        <?php else: ?>
+
+            <div class="dashboard-note">
+                Dashboard statistics are temporarily
+                unavailable. Please check the database
+                connection and try again.
+            </div>
+
+        <?php endif; ?>
+
+    </section>
+
+    <?php endif; ?>
+
+    <!-- Quick Actions -->
+    <section class="mb-4">
+
+        <h2 class="section-heading">
+            Quick Actions
+        </h2>
+
+        <div class="row g-3">
+
+            <?php if ($loggedIn): ?>
+
+                <!-- Tasks -->
+                <div class="col-md-6 col-xl-4">
+                    <a href="<?= base_url('tasks/index.php') ?>"
+                       class="quick-action">
+
+                        <i class="bi bi-list-check"></i>
+                        <span>Tasks</span>
+                        <i class="bi bi-arrow-up-right"></i>
+
+                    </a>
                 </div>
-                <h6 class="card-subtitle text-muted mb-1">Uploads Directory</h6>
-                <h4 class="card-title fw-bold mb-1 fs-5">uploads/ Secure</h4>
-                <p class="card-text text-muted small mb-0">Protected by .htaccess against script execution</p>
-            </div>
+
+                <!-- Faculty Directory -->
+                <div class="col-md-6 col-xl-4">
+                    <a href="<?= base_url('faculty.php') ?>"
+                       class="quick-action">
+
+                        <i class="bi bi-people"></i>
+                        <span>Faculty Directory</span>
+                        <i class="bi bi-arrow-up-right"></i>
+
+                    </a>
+                </div>
+
+                <!-- Submissions / HOD Review -->
+                <div class="col-md-6 col-xl-4">
+
+                    <?php if ($isManager): ?>
+
+                        <a href="<?= base_url('submissions/review.php') ?>"
+                           class="quick-action">
+
+                            <i class="bi bi-clipboard-check"></i>
+                            <span>HOD Review Portal</span>
+                            <i class="bi bi-arrow-up-right"></i>
+
+                        </a>
+
+                    <?php else: ?>
+
+                        <a href="<?= base_url('submissions/index.php') ?>"
+                           class="quick-action">
+
+                            <i class="bi bi-file-earmark-arrow-up"></i>
+                            <span>My Submissions</span>
+                            <i class="bi bi-arrow-up-right"></i>
+
+                        </a>
+
+                    <?php endif; ?>
+
+                </div>
+
+                <!-- Notifications -->
+                <div class="col-md-6 col-xl-4">
+                    <a href="<?= base_url('notifications.php') ?>"
+                       class="quick-action">
+
+                        <i class="bi bi-bell"></i>
+                        <span>Notifications</span>
+                        <i class="bi bi-arrow-up-right"></i>
+
+                    </a>
+                </div>
+
+                <!-- Reminders -->
+                <div class="col-md-6 col-xl-4">
+                    <a href="<?= base_url('reminders.php') ?>"
+                       class="quick-action">
+
+                        <i class="bi bi-calendar-check"></i>
+                        <span>Personal Reminders</span>
+                        <i class="bi bi-arrow-up-right"></i>
+
+                    </a>
+                </div>
+
+                <!-- Reports -->
+                <div class="col-md-6 col-xl-4">
+                    <a href="<?= base_url('reports.php') ?>"
+                       class="quick-action">
+
+                        <i class="bi bi-bar-chart"></i>
+                        <span>Reports &amp; Analytics</span>
+                        <i class="bi bi-arrow-up-right"></i>
+
+                    </a>
+                </div>
+
+            <?php else: ?>
+
+                <div class="col-md-6">
+                    <a href="<?= base_url('login.php') ?>"
+                       class="quick-action">
+
+                        <i class="bi bi-person-check"></i>
+                        <span>Sign In to Continue</span>
+                        <i class="bi bi-arrow-up-right"></i>
+
+                    </a>
+                </div>
+
+            <?php endif; ?>
+
         </div>
-    </div>
+
+    </section>
+
+    <!-- Dashboard Note -->
+    <?php if ($loggedIn): ?>
+
+        <div class="dashboard-note">
+
+            <i class="bi bi-info-circle me-2"></i>
+
+            <?php if ($isManager): ?>
+
+                Review faculty submissions through the HOD
+                portal and monitor department tasks.
+
+            <?php else: ?>
+
+                Open My Submissions to upload completed work,
+                check HOD feedback and submit revisions.
+
+            <?php endif; ?>
+
+        </div>
+
+    <?php endif; ?>
+
 </div>
 
-<!-- Database Diagnostic Notice if not yet imported -->
-<?php if (!$dbHealth['connected']): ?>
-<div class="alert alert-warning border-warning-subtle shadow-sm mb-4" role="alert">
-    <div class="d-flex align-items-start gap-3">
-        <i class="bi bi-info-circle-fill fs-4 text-warning flex-shrink-0"></i>
-        <div>
-            <h5 class="alert-heading fw-bold mb-1">Database Setup Notice</h5>
-            <p class="mb-2">
-                The database connection to <code><?= e(DB_NAME) ?></code> has not been established yet. Per project safety rules, the database was not automatically created or dropped.
-            </p>
-            <p class="mb-2 small text-muted">
-                <strong>Diagnostic message:</strong> <?= e($dbHealth['message']) ?>
-            </p>
-            <div class="mt-2">
-                <span class="fw-semibold small">To initialize when ready in XAMPP:</span>
-                <ol class="small text-muted mb-0 mt-1 ps-3">
-                    <li>Open <strong>phpMyAdmin</strong> (<a href="http://localhost/phpmyadmin" target="_blank" class="alert-link">http://localhost/phpmyadmin</a>) or your MySQL CLI.</li>
-                    <li>Create database: <code>CREATE DATABASE cse_department_task_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;</code></li>
-                    <li>Import file: <code>database/schema.sql</code>.</li>
-                </ol>
-            </div>
-        </div>
-    </div>
-</div>
-<?php endif; ?>
-
-<!-- Schema Overview -->
-<div id="schema-model" class="card shadow-sm mb-4">
-    <div class="card-header bg-white d-flex align-items-center justify-content-between py-3">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-diagram-3-fill text-primary"></i>
-            <h5 class="mb-0 fw-bold">Department Data Model (14 Corrected Entities)</h5>
-        </div>
-        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
-            InnoDB &bull; utf8mb4 &bull; Consistent FKs &amp; Indexes &bull; History Preserving
-        </span>
-    </div>
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead>
-                    <tr>
-                        <th style="width: 50px;">#</th>
-                        <th style="width: 220px;">Table Name</th>
-                        <th>Functional Role &amp; Academic Scope</th>
-                        <th style="width: 250px;">Primary Relationships &amp; Deletion Rules</th>
-                        <th style="width: 130px;">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php 
-                    $i = 1;
-                    foreach ($expectedTables as $table => $desc): 
-                        $isExisting = in_array($table, $dbHealth['tables'], true);
-                    ?>
-                    <tr>
-                        <td class="text-muted small"><?= $i++ ?></td>
-                        <td>
-                            <span class="table-name-tag fw-semibold text-primary"><?= e($table) ?></span>
-                        </td>
-                        <td class="small text-secondary"><?= e($desc) ?></td>
-                        <td class="small">
-                            <?php if ($table === 'roles'): ?>
-                                <span class="text-muted">Master System Roles (ADMIN, FACULTY, HOD)</span>
-                            <?php elseif ($table === 'users'): ?>
-                                <span class="text-muted">Master User Accounts (status: active/inactive)</span>
-                            <?php elseif ($table === 'user_roles'): ?>
-                                <code>user_id &rarr; users.id</code> (CASCADE), <code>role_id &rarr; roles.id</code> (RESTRICT)
-                            <?php elseif ($table === 'faculty_profiles'): ?>
-                                <code>user_id &rarr; users.id</code> (CASCADE)
-                            <?php elseif ($table === 'responsibilities'): ?>
-                                <span class="text-muted">Master Portfolio Dictionary (Advisor, Coord, etc.)</span>
-                            <?php elseif ($table === 'faculty_roles'): ?>
-                                <code>faculty_id &rarr; profiles</code> (CASCADE), <code>resp_id &rarr; responsibilities</code> (RESTRICT)
-                            <?php elseif ($table === 'tasks'): ?>
-                                <code>created_by &rarr; users.id</code> (RESTRICT)
-                            <?php elseif ($table === 'task_assignments'): ?>
-                                <code>task_id &rarr; tasks</code> (CASCADE), <code>assigned_to/by &rarr; users</code> (RESTRICT)
-                            <?php elseif ($table === 'task_submissions'): ?>
-                                <code>assignment_id &rarr; assignments</code> (CASCADE), <code>submitted_by &rarr; users</code> (RESTRICT)
-                            <?php elseif ($table === 'task_attachments'): ?>
-                                <code>task_id</code> (CASCADE), <code>submission_id</code> (CASCADE), <code>uploaded_by</code> (RESTRICT)
-                            <?php elseif ($table === 'task_comments'): ?>
-                                <code>task_id</code> (CASCADE), <code>user_id</code> (RESTRICT), <code>parent_id</code> (CASCADE)
-                            <?php elseif ($table === 'notifications'): ?>
-                                <code>user_id &rarr; users.id</code> (CASCADE)
-                            <?php elseif ($table === 'personal_reminders'): ?>
-                                <code>user_id &rarr; users.id</code> (CASCADE), <code>task_id &rarr; tasks.id</code> (SET NULL)
-                            <?php elseif ($table === 'activity_logs'): ?>
-                                <code>user_id &rarr; users.id</code> (SET NULL)
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <?php if ($isExisting): ?>
-                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
-                                    <i class="bi bi-check2 me-1"></i> Imported
-                                </span>
-                            <?php else: ?>
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
-                                    <i class="bi bi-file-earmark-code me-1"></i> Defined in SQL
-                                </span>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-
-<!-- Architecture & Next Testing Steps -->
-<div id="testing-steps" class="row g-4 mb-4">
-    <div class="col-lg-6">
-        <div class="card h-100 shadow-sm">
-            <div class="card-header bg-white py-3">
-                <h5 class="mb-0 fw-bold d-flex align-items-center gap-2">
-                    <i class="bi bi-folder2-open text-primary"></i>
-                    Foundation Directory Layout
-                </h5>
-            </div>
-            <div class="card-body">
-                <pre class="code-preview mb-0 small"><code>CSEDepartmentTaskHub/
-├── .gitignore               # Excludes secrets, uploads, temp logs & IDE files
-├── README.md                # Comprehensive documentation & setup instructions
-├── index.php                # Diagnostic entrypoint and foundation dashboard
-├── config/
-│   ├── config.php           # Core safe configuration (PHP 8.2, session, paths)
-│   └── config.example.php   # Safe credentials template (for config.local.php)
-├── database/
-│   └── schema.sql           # DDL for 14 tables, indexes, FKs, roles & portfolios
-├── includes/
-│   ├── db.php               # Robust PDO connection provider & health check
-│   ├── functions.php        # Sanitization, CSRF, flash, badges, activity logs
-│   ├── auth.php             # Strict RBAC role guards, session auth & hashing
-│   ├── header.php           # Bootstrap 5 responsive layout header & navbar
-│   └── footer.php           # Bootstrap 5 layout footer & script imports
-├── assets/
-│   ├── css/style.css        # Academic theme, cards, badges & responsive CSS
-│   └── js/main.js           # Tooltips, alert dismissers & confirmation handlers
-└── uploads/
-    ├── .htaccess            # High-security guard preventing script execution
-    └── .gitkeep             # Git preservation marker</code></pre>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="card h-100 shadow-sm">
-            <div class="card-header bg-white py-3">
-                <h5 class="mb-0 fw-bold d-flex align-items-center gap-2">
-                    <i class="bi bi-clipboard-check text-primary"></i>
-                    Next Testing &amp; Verification Steps
-                </h5>
-            </div>
-            <div class="card-body">
-                <ul class="list-group list-group-flush mb-3">
-                    <li class="list-group-item px-0 d-flex gap-3 align-items-start">
-                        <span class="badge bg-primary rounded-pill mt-1">1</span>
-                        <div>
-                            <strong>PHP 8.2 CLI Syntax Linting</strong>
-                            <p class="text-muted small mb-0">Run <code>php -l &lt;filename&gt;</code> on all PHP files in <code>config/</code>, <code>includes/</code> and root to ensure zero syntax regressions.</p>
-                        </div>
-                    </li>
-                    <li class="list-group-item px-0 d-flex gap-3 align-items-start">
-                        <span class="badge bg-primary rounded-pill mt-1">2</span>
-                        <div>
-                            <strong>Local Configuration Override Check</strong>
-                            <p class="text-muted small mb-0">Verify that copying <code>config.example.php</code> to <code>config.local.php</code> smoothly overrides custom credentials without getting staged by Git.</p>
-                        </div>
-                    </li>
-                    <li class="list-group-item px-0 d-flex gap-3 align-items-start">
-                        <span class="badge bg-primary rounded-pill mt-1">3</span>
-                        <div>
-                            <strong>Database Schema Verification</strong>
-                            <p class="text-muted small mb-0">When ready to test database operations, create <code>cse_department_task_hub</code> in MySQL and import <code>database/schema.sql</code>. Refresh this page to see all 14 tables turn green.</p>
-                        </div>
-                    </li>
-                    <li class="list-group-item px-0 d-flex gap-3 align-items-start">
-                        <span class="badge bg-primary rounded-pill mt-1">4</span>
-                        <div>
-                            <strong>Module Development Readiness</strong>
-                            <p class="text-muted small mb-0">Proceed with building subsequent modules (authentication, task assignment board, faculty portal, review workflow, and reports) on top of this foundation.</p>
-                        </div>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </div>
-</div>
-
-<?php require_once __DIR__ . '/includes/footer.php'; ?>
+<?php
+require_once __DIR__ . '/includes/footer.php';
+?>

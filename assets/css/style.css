@@ -1216,3 +1216,679 @@ body:has(#nav-reminders-link.active)
     border: none !important;
     border-radius: 9px;
 }
+
+/* ==========================================
+   TASK EDIT PAGE — SIDEBAR CONTRAST FIX
+   CSE Department TaskHub
+   CSS ONLY — NO FUNCTIONALITY CHANGES
+========================================== */
+
+/* Breadcrumb: current page */
+body:has(#editTaskForm) .breadcrumb-item.active {
+    color: #c4b5fd !important;
+    font-weight: 600;
+}
+
+body:has(#editTaskForm) .breadcrumb-item + .breadcrumb-item::before {
+    color: #8d9ab7 !important;
+}
+
+/* Sidebar cards */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4 > .card {
+    background: #10263b !important;
+    border: 1px solid #2c425d !important;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+/* Sidebar card headers */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4 > .card > .card-header {
+    background: #172f49 !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #30445d !important;
+}
+
+body:has(#editTaskForm) .row.g-4 > .col-lg-4 .card-header h6 {
+    color: #ffffff !important;
+}
+
+/* Sidebar card content */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4 .card-body {
+    background: #10263b !important;
+    color: #e7edf8 !important;
+}
+
+/* Fix white list rows */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4 .list-group {
+    background: transparent !important;
+}
+
+body:has(#editTaskForm) .row.g-4 > .col-lg-4 .list-group-item {
+    background: #10263b !important;
+    color: #f3f6ff !important;
+    border-color: #2c425d !important;
+    gap: 12px;
+}
+
+/* Labels — Task ID, Status, Priority, etc. */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item .text-muted {
+    color: #aebfd9 !important;
+}
+
+/* Important values — Created By, dates, faculty names */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item .text-dark {
+    color: #ffffff !important;
+}
+
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item > span:not(.badge) {
+    color: #e7edf8;
+}
+
+/* Task Summary: keep labels and values readable */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item > span:last-child {
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+/* Allocated Faculty: restore visible names */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item .fw-semibold {
+    color: #ffffff !important;
+}
+
+/* Faculty designation */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item div.text-muted {
+    color: #b6c8e2 !important;
+}
+
+/* Faculty assignment-status badge */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item .badge.bg-light {
+    background: #273d57 !important;
+    color: #e3ecff !important;
+    border-color: #48617f !important;
+}
+
+/* Maintain Bootstrap status and priority badge colors */
+body:has(#editTaskForm) .row.g-4 > .col-lg-4
+.list-group-item .badge {
+    font-weight: 600;
+}
+
+/* Make sidebar summary columns wrap on narrow screens */
+@media (max-width: 575px) {
+    body:has(#editTaskForm) .row.g-4 > .col-lg-4
+    .list-group-item {
+        flex-wrap: wrap;
+    }
+}
+
+/* ==========================================
+   TASK VIEW — FACULTY DELIVERABLE TABLE
+   Contrast fixes only
+========================================== */
+
+/* Target only the Assigned Faculty & Deliverable Statuses card */
+.card:has(> .card-header > div > h5.card-title + small) {
+    overflow: hidden;
+    border-radius: 14px;
+}
+
+/* Header subtitle */
+.card:has(> .card-header > div > h5.card-title + small)
+.card-header small.text-muted {
+    color: #b9c9e1 !important;
+    opacity: 1 !important;
+    display: block;
+    margin-top: 6px;
+    line-height: 1.5;
+}
+
+/* Card title */
+.card:has(> .card-header > div > h5.card-title + small)
+.card-header h5 {
+    color: #ffffff !important;
+}
+
+/* Table faculty names */
+.card:has(> .card-header > div > h5.card-title + small)
+.table tbody .fw-bold.text-dark {
+    color: #ffffff !important;
+}
+
+/* Faculty designation and employee ID */
+.card:has(> .card-header > div > h5.card-title + small)
+.table tbody small.text-muted {
+    color: #bdd0e9 !important;
+}
+
+/* Remarks */
+.card:has(> .card-header > div > h5.card-title + small)
+.table tbody .text-secondary {
+    color: #d2dff2 !important;
+}
+
+/* Not Yet Submitted */
+.card:has(> .card-header > div > h5.card-title + small)
+.table tbody .badge.bg-secondary-subtle.text-secondary {
+    background: #30445f !important;
+    color: #ffffff !important;
+    border: 1px solid #506784 !important;
+    padding: 6px 10px;
+}
+
+/* Awaiting Work */
+.card:has(> .card-header > div > h5.card-title + small)
+.table tbody .badge.bg-light.text-muted.border {
+    background: #28425e !important;
+    color: #eaf2ff !important;
+    border-color: #506784 !important;
+    padding: 6px 10px;
+}
+
+/* Submission attempt badge */
+.card:has(> .card-header > div > h5.card-title + small)
+.table tbody .badge.bg-light.text-dark.border {
+    background: #30445f !important;
+    color: #ffffff !important;
+    border-color: #506784 !important;
+}
+
+/* Keep table heading labels readable */
+.card:has(> .card-header > div > h5.card-title + small)
+.table thead th {
+    color: #e9e0ff !important;
+}
+
+/* Text for empty assignment list */
+.card:has(> .card-header > div > h5.card-title + small)
+.table tbody td.text-muted {
+    color: #c8d8ec !important;
+}
+
+/* ==========================================
+   FACULTY EDIT MODAL — CONTRAST FIX
+   CSS ONLY — NO FUNCTIONALITY CHANGES
+========================================== */
+
+/* Entire Edit Faculty popup */
+.modal[id^="editFacultyModal"] .modal-content {
+    background: #10263b !important;
+    color: #f3f6ff !important;
+    border: 1px solid #354765 !important;
+    border-radius: 14px !important;
+    overflow: hidden;
+}
+
+/* Header */
+.modal[id^="editFacultyModal"] .modal-header {
+    background: #242044 !important;
+    border-bottom: 1px solid #3e365e !important;
+}
+
+.modal[id^="editFacultyModal"] .modal-title {
+    color: #ffffff !important;
+}
+
+/* Main form background */
+.modal[id^="editFacultyModal"] .modal-body {
+    background: #10263b !important;
+    color: #f3f6ff !important;
+}
+
+/* All form labels */
+.modal[id^="editFacultyModal"] .form-label {
+    color: #edf2ff !important;
+    opacity: 1 !important;
+    font-weight: 600;
+}
+
+/* Input fields and account status dropdown */
+.modal[id^="editFacultyModal"] .form-control,
+.modal[id^="editFacultyModal"] .form-select {
+    background-color: #081b2e !important;
+    color: #ffffff !important;
+    border: 1px solid #405573 !important;
+}
+
+.modal[id^="editFacultyModal"] .form-control:focus,
+.modal[id^="editFacultyModal"] .form-select:focus {
+    border-color: #ad94ff !important;
+    box-shadow: 0 0 0 0.2rem rgba(173, 148, 255, 0.18) !important;
+}
+
+/* Placeholder text */
+.modal[id^="editFacultyModal"] .form-control::placeholder {
+    color: #aabbd2 !important;
+    opacity: 1;
+}
+
+/* Faculty information message */
+.modal[id^="editFacultyModal"] .alert-secondary {
+    background: #1d344d !important;
+    border: 1px solid #405573 !important;
+    color: #e2ebfa !important;
+}
+
+.modal[id^="editFacultyModal"] .alert-secondary strong {
+    color: #ffffff !important;
+}
+
+/* Footer */
+.modal[id^="editFacultyModal"] .modal-footer {
+    background: #142b42 !important;
+    border-top: 1px solid #354765 !important;
+}
+
+/* Save Changes button */
+.modal[id^="editFacultyModal"] .modal-footer .btn-primary {
+    background: #b29aff !important;
+    border-color: #b29aff !important;
+    color: #17132c !important;
+    font-weight: 600;
+}
+
+/* Cancel button */
+.modal[id^="editFacultyModal"] .modal-footer .btn-secondary {
+    background: #34445c !important;
+    border-color: #485c78 !important;
+    color: #ffffff !important;
+}
+
+/* Close icon */
+.modal[id^="editFacultyModal"] .btn-close {
+    filter: invert(1) grayscale(1) brightness(2);
+    opacity: 0.9;
+}
+
+/* ==========================================
+   FACULTY VIEW PROFILE MODAL
+   Dark Navy + Purple Theme
+   CSS ONLY — NO FUNCTIONALITY CHANGES
+========================================== */
+
+/* Target only View Faculty modals */
+.modal[id^="viewFacultyModal"] .modal-content {
+    background: #0d2235 !important;
+    color: #f5f7ff !important;
+    border: 1px solid #344a65 !important;
+    border-radius: 16px !important;
+    overflow: hidden;
+}
+
+/* Fix invisible white header */
+.modal[id^="viewFacultyModal"] .modal-header {
+    background: #242044 !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #443862 !important;
+}
+
+/* Faculty name */
+.modal[id^="viewFacultyModal"] .modal-title {
+    color: #ffffff !important;
+    opacity: 1 !important;
+    font-weight: 700;
+}
+
+/* Designation and department under faculty name */
+.modal[id^="viewFacultyModal"] .modal-header .text-white-50 {
+    color: #d3c9ee !important;
+    opacity: 1 !important;
+}
+
+/* Close icon */
+.modal[id^="viewFacultyModal"] .btn-close {
+    opacity: 1 !important;
+}
+
+/* Main modal area */
+.modal[id^="viewFacultyModal"] .modal-body {
+    background: #0d2235 !important;
+    color: #f5f7ff !important;
+}
+
+/* Identity, academic profile, and responsibilities panels */
+.modal[id^="viewFacultyModal"] .modal-body .bg-light,
+.modal[id^="viewFacultyModal"] .modal-body .bg-white {
+    background: #102b40 !important;
+    color: #edf3ff !important;
+    border-color: #36506a !important;
+}
+
+/* Panel headings */
+.modal[id^="viewFacultyModal"] .modal-body h6 {
+    color: #ffffff !important;
+}
+
+/* Field labels */
+.modal[id^="viewFacultyModal"] .modal-body dt,
+.modal[id^="viewFacultyModal"] .modal-body .text-secondary {
+    color: #b8cce6 !important;
+}
+
+/* Field values */
+.modal[id^="viewFacultyModal"] .modal-body dd {
+    color: #f5f7ff !important;
+    overflow-wrap: anywhere;
+}
+
+/* Override existing dark-text styles inside panels */
+.modal[id^="viewFacultyModal"] .modal-body .text-dark {
+    color: #ffffff !important;
+}
+
+/* Muted placeholder information */
+.modal[id^="viewFacultyModal"] .modal-body .text-muted {
+    color: #bbcee6 !important;
+}
+
+/* Email link */
+.modal[id^="viewFacultyModal"] .modal-body a {
+    color: #81bdff !important;
+}
+
+/* Footer */
+.modal[id^="viewFacultyModal"] .modal-footer {
+    background: #10263b !important;
+    border-top: 1px solid #344a65 !important;
+}
+
+/* Close button */
+.modal[id^="viewFacultyModal"] .modal-footer .btn-outline-secondary {
+    color: #e7eeff !important;
+    border-color: #657795 !important;
+}
+
+/* Allocate Task button */
+.modal[id^="viewFacultyModal"] .modal-footer .btn-primary {
+    background: #b69dff !important;
+    color: #17122e !important;
+    border-color: #b69dff !important;
+    font-weight: 600;
+}
+
+/* Keep modal readable on mobile */
+@media (max-width: 575px) {
+    .modal[id^="viewFacultyModal"] .modal-body {
+        padding: 16px !important;
+    }
+}
+
+/* ================================================
+   HOD REVIEW PORTAL — EVALUATION MODAL
+   Dark Navy + Purple Theme
+   CSS ONLY — NO FUNCTIONALITY CHANGES
+================================================ */
+
+/* Entire HOD review popup */
+.modal[id^="modalReview"] .modal-content {
+    background: #0d2235 !important;
+    color: #f3f6ff !important;
+    border: 1px solid #354b68 !important;
+    border-radius: 16px !important;
+    overflow: hidden;
+}
+
+/* Modal header */
+.modal[id^="modalReview"] .modal-header {
+    background: #292149 !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #443862 !important;
+}
+
+/* Modal title */
+.modal[id^="modalReview"] .modal-title {
+    color: #ffffff !important;
+    opacity: 1 !important;
+}
+
+/* Task title and submitter information */
+.modal[id^="modalReview"] .modal-header small {
+    color: #d4caee !important;
+    opacity: 1 !important;
+    line-height: 1.5;
+}
+
+/* Close icon */
+.modal[id^="modalReview"] .modal-header .btn-close {
+    opacity: 1 !important;
+}
+
+/* Main scrollable area */
+.modal[id^="modalReview"] .modal-body {
+    background: #0d2235 !important;
+    color: #edf3ff !important;
+}
+
+/* All section headings */
+.modal[id^="modalReview"] .modal-body h6,
+.modal[id^="modalReview"] .modal-body h6.text-dark {
+    color: #ffffff !important;
+}
+
+/* Top submission summary strip */
+.modal[id^="modalReview"] .modal-body
+> .d-flex.bg-light {
+    background: #193149 !important;
+    color: #f5f7ff !important;
+    border-color: #3b526f !important;
+}
+
+/* Submission Type and Status headings */
+.modal[id^="modalReview"] .modal-body
+> .d-flex.bg-light strong {
+    color: #ffffff !important;
+}
+
+/* Submission timestamp */
+.modal[id^="modalReview"] .modal-body
+> .d-flex.bg-light .text-muted {
+    color: #c4d4e9 !important;
+}
+
+/* Description, results, explanations and justification */
+.modal[id^="modalReview"] .modal-body
+.bg-body-tertiary {
+    background: #182f46 !important;
+    border-color: #3b526f !important;
+    color: #eaf2ff !important;
+    line-height: 1.65;
+}
+
+/* Partial work explanation */
+.modal[id^="modalReview"] .modal-body
+.bg-warning-subtle:not(.badge) {
+    background: #3d321e !important;
+    border-color: #79613b !important;
+    color: #fff0ca !important;
+}
+
+/* Non-completion explanation */
+.modal[id^="modalReview"] .modal-body
+.bg-danger-subtle:not(.badge) {
+    background: #422533 !important;
+    border-color: #885065 !important;
+    color: #ffe0e6 !important;
+}
+
+/* Evidence documents list */
+.modal[id^="modalReview"] .modal-body
+.list-group {
+    border-color: #354b68 !important;
+}
+
+.modal[id^="modalReview"] .modal-body
+.list-group-item {
+    background: #172c42 !important;
+    color: #eaf2ff !important;
+    border-color: #354b68 !important;
+}
+
+/* Evidence file names */
+.modal[id^="modalReview"] .modal-body
+.list-group-item .text-dark {
+    color: #ffffff !important;
+}
+
+/* Evidence file size and type */
+.modal[id^="modalReview"] .modal-body
+.list-group-item .text-muted {
+    color: #b9cce5 !important;
+}
+
+/* Approve / Request Corrections option cards */
+.modal[id^="modalReview"]
+label.card:has(input[name="review_decision"]) {
+    background: #172d43 !important;
+    border: 1px solid #415875 !important;
+    color: #edf3ff !important;
+    transition: border-color 0.15s ease;
+}
+
+/* Highlight selected review decision */
+.modal[id^="modalReview"]
+label.card:has(input[name="review_decision"]:checked) {
+    background: #252b4b !important;
+    border: 2px solid #ac94ff !important;
+}
+
+/* Approve heading */
+.modal[id^="modalReview"]
+label.card .text-success {
+    color: #86efac !important;
+}
+
+/* Request corrections heading */
+.modal[id^="modalReview"]
+label.card .text-danger {
+    color: #fda4af !important;
+}
+
+/* Explanation under both decision options */
+.modal[id^="modalReview"]
+label.card small.text-muted {
+    color: #bfcfe5 !important;
+    opacity: 1 !important;
+    line-height: 1.5;
+}
+
+/* Radio controls */
+.modal[id^="modalReview"]
+input[name="review_decision"] {
+    border-color: #aabada !important;
+    flex-shrink: 0;
+}
+
+.modal[id^="modalReview"]
+input[name="review_decision"]:checked {
+    background-color: #a78bfa !important;
+    border-color: #a78bfa !important;
+}
+
+/* Feedback label */
+.modal[id^="modalReview"] .form-label {
+    color: #edf3ff !important;
+}
+
+/* Feedback textarea */
+.modal[id^="modalReview"] textarea.form-control {
+    background: #091b2d !important;
+    color: #ffffff !important;
+    border: 1px solid #455e7d !important;
+}
+
+/* Feedback placeholder */
+.modal[id^="modalReview"] textarea::placeholder {
+    color: #afbed4 !important;
+    opacity: 1;
+}
+
+/* Feedback focus state */
+.modal[id^="modalReview"] textarea.form-control:focus {
+    background: #091b2d !important;
+    color: #ffffff !important;
+    border-color: #b49bff !important;
+    box-shadow: 0 0 0 0.2rem rgba(180, 155, 255, 0.15) !important;
+}
+
+/* General helper text */
+.modal[id^="modalReview"] .modal-body .text-muted {
+    color: #bfd0e6 !important;
+}
+
+/* Correct explicit dark text on navy */
+.modal[id^="modalReview"] .modal-body .text-dark {
+    color: #f3f6ff !important;
+}
+
+/* Preserve readable dark text inside pale badges */
+.modal[id^="modalReview"] .modal-body .badge.bg-warning,
+.modal[id^="modalReview"] .modal-body .badge.bg-warning-subtle,
+.modal[id^="modalReview"] .modal-body .badge.bg-success-subtle,
+.modal[id^="modalReview"] .modal-body .badge.bg-danger-subtle,
+.modal[id^="modalReview"] .modal-body .badge.bg-info-subtle {
+    color: #172033 !important;
+}
+
+/* Bottom action area */
+.modal[id^="modalReview"] form .border-top {
+    border-color: #405470 !important;
+}
+
+/* Full history button */
+.modal[id^="modalReview"] .btn-outline-secondary {
+    color: #e4ebfa !important;
+    border-color: #7183a0 !important;
+}
+
+.modal[id^="modalReview"] .btn-outline-secondary:hover {
+    background: #2a405b !important;
+    color: #ffffff !important;
+}
+
+/* Close button */
+.modal[id^="modalReview"] .btn-secondary {
+    background: #34445f !important;
+    border-color: #526581 !important;
+    color: #ffffff !important;
+}
+
+/* Save Evaluation button */
+.modal[id^="modalReview"] .btn-primary {
+    background: #b69dff !important;
+    border-color: #b69dff !important;
+    color: #17132b !important;
+    font-weight: 700;
+}
+
+/* Evidence download link */
+.modal[id^="modalReview"] .btn-outline-primary {
+    color: #c7b7ff !important;
+    border-color: #917ad2 !important;
+}
+
+.modal[id^="modalReview"] .btn-outline-primary:hover {
+    background: #b69dff !important;
+    color: #17132b !important;
+}
+
+/* Better spacing on mobile */
+@media (max-width: 575px) {
+    .modal[id^="modalReview"] .modal-body {
+        padding: 16px !important;
+    }
+
+    .modal[id^="modalReview"] .modal-header {
+        padding: 16px !important;
+    }
+
+    .modal[id^="modalReview"] form .border-top {
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+}
