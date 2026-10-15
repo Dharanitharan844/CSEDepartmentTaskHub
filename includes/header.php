@@ -77,11 +77,13 @@ $activeNav  = $activeNav ?? 'home';
                                 <i class="bi bi-people me-1"></i> Faculty
                             </a>
                         </li>
+                        <?php if (!is_hod()): ?>
                         <li class="nav-item">
                             <a class="nav-link <?= ($activeNav === 'submissions') ? 'active fw-semibold text-white' : '' ?>" href="<?= base_url('submissions/index.php') ?>">
                                 <i class="bi bi-file-earmark-arrow-up me-1"></i> Submissions
                             </a>
                         </li>
+                        <?php endif; ?>
                         <?php if (is_hod() || is_admin()): ?>
                         <li class="nav-item">
                             <a class="nav-link <?= ($activeNav === 'review') ? 'active fw-semibold text-warning' : 'text-warning-emphasis' ?>" href="<?= base_url('submissions/review.php') ?>">
@@ -135,7 +137,9 @@ $activeNav  = $activeNav ?? 'home';
                                     <li><a class="dropdown-item d-flex justify-content-between align-items-center" href="<?= base_url('notifications.php') ?>"><span><i class="bi bi-bell me-2 text-warning"></i>Notifications</span><?php if ($userUnreadCount > 0): ?><span class="badge bg-danger rounded-pill"><?= $userUnreadCount ?></span><?php endif; ?></a></li>
                                     <li><a class="dropdown-item" href="<?= base_url('reminders.php') ?>"><i class="bi bi-alarm me-2 text-primary"></i>Personal Reminders</a></li>
                                     <li><a class="dropdown-item" href="<?= base_url('reports.php') ?>"><i class="bi bi-graph-up me-2 text-info"></i>Reports & Analytics</a></li>
+                                    <?php if (!is_hod()): ?>
                                     <li><a class="dropdown-item" href="<?= base_url('submissions/index.php') ?>"><i class="bi bi-file-earmark-arrow-up me-2"></i>My Submissions</a></li>
+                                    <?php endif; ?>
                                     <?php if (is_hod() || is_admin()): ?>
                                         <li><a class="dropdown-item" href="<?= base_url('submissions/review.php') ?>"><i class="bi bi-clipboard2-check me-2"></i>HOD Review Portal</a></li>
                                     <?php endif; ?>

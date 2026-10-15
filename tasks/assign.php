@@ -31,7 +31,13 @@ $facultyList = db_fetch_all("
         u.email,
         fp.designation,
         fp.phone,
-        fp.employee_id
+        fp.employee_id,
+        (
+            SELECT GROUP_CONCAT(DISTINCT resp.code ORDER BY resp.code SEPARATOR ',')
+            FROM faculty_roles frp
+            JOIN responsibilities resp ON resp.id = frp.responsibility_id
+            WHERE frp.faculty_id = fp.id
+        ) AS responsibility_codes
     FROM users u
     LEFT JOIN faculty_profiles fp ON fp.user_id = u.id
     WHERE u.status = 'active'
@@ -53,6 +59,27 @@ $facultyList = db_fetch_all("
     ORDER BY u.full_name ASC
 ", [':current_user_id' => $userId]);
 
+// Load actual department portfolios. "Advisor / All Faculty" is a special
+// broadcast option: it intentionally displays every active faculty recipient.
+$allPortfolios = db_fetch_all("
+    SELECT code, display_name
+    FROM responsibilities
+    ORDER BY display_name ASC
+");
+
+// Advisor portfolios share the all-faculty behavior, rather than producing
+// a separate filtered advisor entry with fewer recipients.
+$portfolioOptions = array_values(array_filter(
+    $allPortfolios,
+    static function (array $portfolio): bool {
+        return stripos(
+            ($portfolio['display_name'] ?? '') . ' ' . ($portfolio['code'] ?? ''),
+            'advisor'
+        ) === false;
+    }
+));
+$validPortfolioCodes = array_column($portfolioOptions, 'code');
+
 // Validate submitted faculty IDs against the actual allowed list.
 $allowedFacultyIds = array_map(
     'intval',
@@ -68,6 +95,7 @@ $formData = [
     'priority'    => 'medium',
     'due_date'    => date('Y-m-d\TH:i', strtotime('+5 days 17:00')),
     'faculty_ids' => [],
+    'responsibility_code' => 'advisor_all',
     'remarks'     => ''
 ];
 
@@ -101,6 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     );
 
     $remarks = trim($_POST['remarks'] ?? '');
+    $responsibilityCode = sanitize_input($_POST['responsibility_code'] ?? 'advisor_all');
 
     $formData = [
         'title'       => $title,
@@ -109,6 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'priority'    => $priority,
         'due_date'    => $dueDateRaw,
         'faculty_ids' => $facultyIds,
+        'responsibility_code' => $responsibilityCode,
         'remarks'     => $remarks
     ];
 
@@ -147,15 +177,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'A target completion deadline is required.';
     }
 
-    // Validate faculty recipients
+    // Validate portfolio selection and calculate eligible faculty on the server.
+    $validPortfolio = ($responsibilityCode === 'advisor_all')
+        || in_array($responsibilityCode, $validPortfolioCodes, true);
+
+    if (!$validPortfolio) {
+        $errors[] = 'Please select a valid department responsibility.';
+    }
+
+    $eligibleFacultyIds = [];
+    if ($validPortfolio) {
+        foreach ($facultyList as $fac) {
+            $codes = array_filter(explode(',', (string) ($fac['responsibility_codes'] ?? '')));
+            if ($responsibilityCode === 'advisor_all'
+                || in_array($responsibilityCode, $codes, true)) {
+                $eligibleFacultyIds[] = (int) $fac['id'];
+            }
+        }
+    }
+
+    // Keep the original active Faculty-only/HOD-exclusion validation, and
+    // additionally reject recipients outside the chosen portfolio.
     if (empty($facultyIds)) {
-
         $errors[] = 'Please select at least one faculty member to assign this task to.';
-
     } elseif (array_diff($facultyIds, $allowedFacultyIds)) {
-
         $errors[] = 'Invalid recipient selection. Only active faculty members excluding HOD accounts can be assigned.';
-
+    } elseif ($validPortfolio && array_diff($facultyIds, $eligibleFacultyIds)) {
+        $errors[] = 'Recipient selection does not match the chosen responsibility. Select only faculty displayed for that portfolio.';
     }
 
     // Create task when validation passes
@@ -584,6 +632,30 @@ require_once dirname(__DIR__) . '/includes/header.php';
 
                     </div>
 
+                    <!-- Responsibility-based faculty recipient filter -->
+                    <div class="mb-3">
+                        <label for="responsibility_code" class="form-label fw-semibold">
+                            Assign By Responsibility / Portfolio
+                        </label>
+                        <select name="responsibility_code"
+                                id="responsibility_code"
+                                class="form-select">
+                            <option value="advisor_all" <?= $formData['responsibility_code'] === 'advisor_all' ? 'selected' : '' ?>>
+                                Advisor / All Faculty
+                            </option>
+                            <?php foreach ($portfolioOptions as $portfolio): ?>
+                                <option value="<?= e($portfolio['code']) ?>"
+                                    <?= $formData['responsibility_code'] === $portfolio['code'] ? 'selected' : '' ?>>
+                                    <?= e($portfolio['display_name']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div class="form-text small">
+                            Advisor shows every active faculty member. Other portfolios show only faculty
+                            mapped to that responsibility. Choose the recipients below to assign the task.
+                        </div>
+                    </div>
+
                     <!-- Faculty Recipients -->
                     <div class="mb-4">
 
@@ -614,6 +686,12 @@ require_once dirname(__DIR__) . '/includes/header.php';
 
                         </div>
 
+                        <p id="portfolio-match-count" class="small mb-2 text-info" aria-live="polite"></p>
+                        <div id="portfolio-no-match" class="alert alert-warning small py-2 d-none" role="status">
+                            No active faculty member is mapped to this responsibility yet.
+                            Assign the portfolio to a faculty profile before creating this task.
+                        </div>
+
                         <div
                             class="border rounded-3 p-3 bg-light"
                             style="max-height:250px; overflow-y:auto;"
@@ -638,7 +716,8 @@ require_once dirname(__DIR__) . '/includes/header.php';
                                         );
                                     ?>
 
-                                        <div class="col-md-6">
+                                        <div class="col-md-6 portfolio-faculty-row"
+                                             data-portfolio-codes="<?= e((string) ($fac['responsibility_codes'] ?? '')) ?>">
 
                                             <div class="form-check p-2 bg-white rounded border border-light-subtle d-flex align-items-center gap-2">
 
@@ -765,27 +844,65 @@ require_once dirname(__DIR__) . '/includes/header.php';
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-
+    const portfolioSelect = document.getElementById('responsibility_code');
+    const facultyRows = Array.from(document.querySelectorAll('.portfolio-faculty-row'));
+    const matchCount = document.getElementById('portfolio-match-count');
+    const noMatch = document.getElementById('portfolio-no-match');
     const selectAllBtn = document.getElementById('btn-select-all');
     const clearAllBtn = document.getElementById('btn-clear-all');
-    const checkboxes = document.querySelectorAll('.faculty-checkbox');
+
+    function applyPortfolioFilter(resetSelection) {
+        const code = portfolioSelect ? portfolioSelect.value : 'advisor_all';
+        let eligible = 0;
+
+        facultyRows.forEach(function (row) {
+            const codes = (row.dataset.portfolioCodes || '').split(',').filter(Boolean);
+            const matches = code === 'advisor_all' || codes.includes(code);
+            const checkbox = row.querySelector('.faculty-checkbox');
+
+            row.classList.toggle('d-none', !matches);
+            if (checkbox) {
+                if (resetSelection || !matches) checkbox.checked = false;
+                checkbox.disabled = !matches;
+            }
+            if (matches) eligible++;
+        });
+
+        if (matchCount) {
+            matchCount.textContent = eligible + ' eligible faculty member(s) shown';
+        }
+        if (noMatch) {
+            noMatch.classList.toggle('d-none', eligible !== 0 || facultyRows.length === 0);
+        }
+        if (selectAllBtn) selectAllBtn.disabled = eligible === 0;
+    }
+
+    if (portfolioSelect) {
+        portfolioSelect.addEventListener('change', function () {
+            applyPortfolioFilter(true);
+        });
+    }
 
     if (selectAllBtn) {
         selectAllBtn.addEventListener('click', function () {
-            checkboxes.forEach(function (cb) {
-                cb.checked = true;
+            facultyRows.forEach(function (row) {
+                const cb = row.querySelector('.faculty-checkbox');
+                if (cb && !cb.disabled) cb.checked = true;
             });
         });
     }
 
     if (clearAllBtn) {
         clearAllBtn.addEventListener('click', function () {
-            checkboxes.forEach(function (cb) {
-                cb.checked = false;
+            facultyRows.forEach(function (row) {
+                const cb = row.querySelector('.faculty-checkbox');
+                if (cb) cb.checked = false;
             });
         });
     }
 
+    // First load retains the user's choices if server-side validation failed.
+    applyPortfolioFilter(false);
 });
 </script>
 

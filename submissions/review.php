@@ -271,8 +271,8 @@ require_once dirname(__DIR__) . '/includes/header.php';
     </div>
 
     <div>
-        <a href="<?= base_url('submissions/index.php') ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm">
-            <i class="bi bi-person-workspace me-1"></i> My Faculty Workspace
+        <a href="<?= base_url('index.php') ?>" class="btn btn-outline-secondary btn-sm rounded-pill px-3 shadow-sm">
+            <i class="bi bi-speedometer2 me-1"></i> Dashboard
         </a>
     </div>
 </div>

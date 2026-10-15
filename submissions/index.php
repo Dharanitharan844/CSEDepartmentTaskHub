@@ -15,8 +15,13 @@ require_once dirname(__DIR__) . '/includes/db.php';
 require_once dirname(__DIR__) . '/includes/functions.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
 
-// Route Guard: Faculty or HOD
+// Preserve the existing role guard for authenticated users.
 require_role(['FACULTY', 'HOD']);
+
+// HOD reviews faculty submissions through the dedicated Review Portal.
+if (is_hod()) {
+    redirect('submissions/review.php');
+}
 
 $userId = current_user_id();
 $pageTitle = 'My Assigned Tasks & Submissions';
