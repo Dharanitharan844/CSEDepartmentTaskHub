@@ -1892,3 +1892,135 @@ input[name="review_decision"]:checked {
         flex-wrap: wrap;
     }
 }
+
+/* ==========================================================
+   TASKHUB - NOTIFICATIONS DARK THEME VISIBILITY FIX
+   Scope: Notifications page only
+   ========================================================== */
+
+/* Notification cards */
+#notification-list .list-group-item {
+    background: #152f49 !important;
+    border: 1px solid #29445f !important;
+    border-radius: 14px !important;
+    margin: 10px 14px;
+    padding: 20px !important;
+    color: #eef5ff !important;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+#notification-list .list-group-item:hover {
+    background: #1b3b59 !important;
+    border-color: #547ba3 !important;
+}
+
+/* Notification titles */
+#notification-list h6,
+#notification-list h6.text-dark {
+    color: #ffffff !important;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+/* Notification descriptions and dates */
+#notification-list p.text-secondary {
+    color: #d3e2f3 !important;
+    font-size: 0.87rem;
+    line-height: 1.7;
+}
+
+#notification-list .text-muted {
+    color: #bdd0e5 !important;
+}
+
+/* Cancelled task badge - readable red */
+#notification-list .badge:has(.bi-x-circle) {
+    background: #543044 !important;
+    color: #ffdbe4 !important;
+    border: 1px solid #b96a82 !important;
+    padding: 7px 11px !important;
+    border-radius: 7px !important;
+    font-size: 0.76rem !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+}
+
+#notification-list .badge:has(.bi-x-circle) i {
+    color: #ff9fb2 !important;
+}
+
+/* Notification category labels - Department Alert etc. */
+#notification-list .badge.bg-secondary-subtle:not(:has(.bi-x-circle)) {
+    background: #334d69 !important;
+    color: #e3eeff !important;
+    border-color: #557391 !important;
+    font-weight: 600;
+}
+
+/* 3-Channel Active badge */
+#notification-list .badge[title="Dispatched via In-App, Email & SMS"] {
+    background: #244666 !important;
+    color: #d9edff !important;
+    border: 1px solid #456e93 !important;
+    padding: 7px 11px !important;
+    font-size: 0.73rem !important;
+    font-weight: 600 !important;
+    border-radius: 7px !important;
+    opacity: 1 !important;
+}
+
+#notification-list .badge[title="Dispatched via In-App, Email & SMS"] i {
+    color: #a6d7ff !important;
+}
+
+/* Read and unread action buttons */
+#notification-list button[title="Mark as read"] {
+    background: #263f60 !important;
+    color: #ffffff !important;
+    border: 1px solid #52719c !important;
+    border-radius: 7px;
+    padding: 6px 11px !important;
+}
+
+#notification-list button[title="Mark as read"]:hover {
+    background: #385783 !important;
+}
+
+#notification-list button[title="Mark as unread"] {
+    color: #d6e5ff !important;
+}
+
+#notification-list button[title="Delete"] {
+    color: #ff8795 !important;
+}
+
+#notification-list button[title="Delete"]:hover {
+    color: #ffbec6 !important;
+}
+
+/* Action row separation */
+#notification-list .border-top.border-light {
+    border-color: #34516f !important;
+    padding-top: 12px !important;
+}
+
+/* Notification icons */
+#notification-list .rounded-circle {
+    min-width: 42px !important;
+    width: 42px !important;
+    height: 42px !important;
+}
+
+/* Better mobile spacing */
+@media (max-width: 576px) {
+    #notification-list .list-group-item {
+        margin: 8px;
+        padding: 14px !important;
+    }
+
+    #notification-list .badge:has(.bi-x-circle),
+    #notification-list .badge[title="Dispatched via In-App, Email & SMS"] {
+        font-size: 0.7rem !important;
+        padding: 6px 8px !important;
+    }
+}

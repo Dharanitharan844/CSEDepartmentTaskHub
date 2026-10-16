@@ -24,6 +24,7 @@ $activeNav = 'tasks';
 $searchQuery    = sanitize_input($_GET['q'] ?? '');
 $categoryFilter = sanitize_input($_GET['category'] ?? '');
 $statusFilter   = sanitize_input($_GET['status'] ?? '');
+$responsibilityFilter = filter_input(INPUT_GET, 'responsibility', FILTER_VALIDATE_INT) ?: 0;
 
 $sql = "
     SELECT 
@@ -48,6 +49,11 @@ $sql = "
 
 $params = [':uid' => $userId];
 
+// HOD/Admin retain the cancelled-task record; faculty only see active tasks.
+if (!is_hod() && !is_admin()) {
+    $sql .= " AND t.status <> 'cancelled'";
+}
+
 if ($searchQuery !== '') {
     $sql .= " AND (t.title LIKE :q1 OR t.description LIKE :q2 OR t.category LIKE :q3)";
     $params[':q1'] = "%{$searchQuery}%";
@@ -65,12 +71,29 @@ if ($statusFilter !== '') {
     $params[':status'] = $statusFilter;
 }
 
+// Filter tasks by a responsibility held by at least one assigned faculty member.
+// EXISTS avoids duplicating task rows and changing assignment counts.
+if ($responsibilityFilter > 0) {
+    $sql .= " AND EXISTS (
+        SELECT 1
+        FROM task_assignments ta_resp
+        JOIN faculty_profiles fp_resp ON fp_resp.user_id = ta_resp.assigned_to
+        JOIN faculty_roles fr_resp ON fr_resp.faculty_id = fp_resp.id
+        WHERE ta_resp.task_id = t.id
+          AND fr_resp.responsibility_id = :responsibility_id
+    )";
+    $params[':responsibility_id'] = $responsibilityFilter;
+}
+
 $sql .= " GROUP BY t.id ORDER BY t.created_at DESC";
 
 $tasks = db_fetch_all($sql, $params);
 
 // Categories for filter dropdown
 $categories = ['Accreditation', 'Examination', 'Infrastructure', 'Curriculum', 'Student Affairs', 'Admissions', 'General'];
+
+// Load real portfolio titles from the existing responsibilities table.
+$responsibilities = db_fetch_all("SELECT id, display_name FROM responsibilities ORDER BY display_name ASC");
 
 require_once dirname(__DIR__) . '/includes/header.php';
 ?>
@@ -88,9 +111,11 @@ require_once dirname(__DIR__) . '/includes/header.php';
                 <i class="bi bi-clipboard2-plus me-1"></i> Assign New Task
             </a>
         <?php endif; ?>
-        <a href="<?= base_url('submissions/index.php') ?>" class="btn btn-outline-secondary btn-sm shadow-sm">
-            <i class="bi bi-file-earmark-arrow-up me-1"></i> My Deliverables
-        </a>
+        <?php if (!is_hod()): ?>
+            <a href="<?= base_url('submissions/index.php') ?>" class="btn btn-outline-secondary btn-sm shadow-sm">
+                <i class="bi bi-file-earmark-arrow-up me-1"></i> My Deliverables
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -98,13 +123,13 @@ require_once dirname(__DIR__) . '/includes/header.php';
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-body p-3">
         <form action="<?= base_url('tasks/index.php') ?>" method="GET" class="row g-2 align-items-center">
-            <div class="col-md-5">
+            <div class="col-md-6 col-lg-3">
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
                     <input type="text" name="q" class="form-control border-start-0" placeholder="Search tasks by title, keyword, or category..." value="<?= e($searchQuery) ?>">
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-6 col-lg-2">
                 <select name="category" class="form-select form-select-sm">
                     <option value="">All Categories</option>
                     <?php foreach ($categories as $cat): ?>
@@ -112,18 +137,29 @@ require_once dirname(__DIR__) . '/includes/header.php';
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-6 col-lg-2">
                 <select name="status" class="form-select form-select-sm">
                     <option value="">All Statuses</option>
                     <option value="assigned" <?= ($statusFilter === 'assigned') ? 'selected' : '' ?>>Assigned</option>
                     <option value="in_progress" <?= ($statusFilter === 'in_progress') ? 'selected' : '' ?>>In Progress</option>
                     <option value="under_review" <?= ($statusFilter === 'under_review') ? 'selected' : '' ?>>Under Review</option>
                     <option value="completed" <?= ($statusFilter === 'completed') ? 'selected' : '' ?>>Completed</option>
+                    <?php if (is_hod() || is_admin()): ?>
+                        <option value="cancelled" <?= ($statusFilter === 'cancelled') ? 'selected' : '' ?>>Cancelled</option>
+                    <?php endif; ?>
                 </select>
             </div>
-            <div class="col-md-2 d-flex gap-1">
+            <div class="col-md-6 col-lg-3">
+                <select name="responsibility" class="form-select form-select-sm" aria-label="Filter by faculty responsibility">
+                    <option value="">All Responsibilities</option>
+                    <?php foreach ($responsibilities as $resp): ?>
+                        <option value="<?= (int)$resp['id'] ?>" <?= ($responsibilityFilter === (int)$resp['id']) ? 'selected' : '' ?>><?= e($resp['display_name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-md-6 col-lg-2 d-flex gap-1">
                 <button type="submit" class="btn btn-sm btn-dark w-100">Filter</button>
-                <?php if ($searchQuery !== '' || $categoryFilter !== '' || $statusFilter !== ''): ?>
+                <?php if ($searchQuery !== '' || $categoryFilter !== '' || $statusFilter !== '' || $responsibilityFilter > 0): ?>
                     <a href="<?= base_url('tasks/index.php') ?>" class="btn btn-sm btn-light border"><i class="bi bi-x"></i></a>
                 <?php endif; ?>
             </div>
@@ -208,7 +244,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                     <?php endif; ?>
-                                    <?php if (!empty($t['current_user_assignment_id'])): ?>
+                                    <?php if (!empty($t['current_user_assignment_id']) && $t['status'] !== 'cancelled'): ?>
                                         <a href="<?= base_url('submissions/submit.php?assignment_id=' . $t['current_user_assignment_id']) ?>" class="btn btn-sm btn-primary py-1 px-2" style="font-size: 0.78rem;" title="Submit Work">
                                             <i class="bi bi-file-earmark-arrow-up"></i>
                                         </a>

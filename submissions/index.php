@@ -36,6 +36,7 @@ $statsQuery = "
         COUNT(DISTINCT CASE WHEN latest_sub.review_status = 'APPROVED' THEN ta.id END) AS approved,
         COUNT(DISTINCT CASE WHEN latest_sub.review_status = 'REVISION_REQUIRED' THEN ta.id END) AS revision_required
     FROM task_assignments ta
+    JOIN tasks t ON t.id = ta.task_id
     LEFT JOIN (
         SELECT ts1.*
         FROM task_submissions ts1
@@ -46,6 +47,7 @@ $statsQuery = "
         ) ts2 ON ts1.assignment_id = ts2.assignment_id AND ts1.attempt_number = ts2.max_attempt
     ) latest_sub ON latest_sub.assignment_id = ta.id
     WHERE ta.assigned_to = :uid
+      AND t.status <> 'cancelled'
 ";
 $stats = db_fetch_one($statsQuery, [':uid' => $userId]) ?: [
     'total_assigned'    => 0,
@@ -94,6 +96,7 @@ $sql = "
         ) ts2 ON ts1.assignment_id = ts2.assignment_id AND ts1.attempt_number = ts2.max_attempt
     ) latest_sub ON latest_sub.assignment_id = ta.id
     WHERE ta.assigned_to = :uid
+      AND t.status <> 'cancelled'
 ";
 
 $params = [':uid' => $userId];
@@ -140,6 +143,7 @@ $categories = db_fetch_all("
     FROM tasks t 
     JOIN task_assignments ta ON ta.task_id = t.id 
     WHERE ta.assigned_to = :uid
+      AND t.status <> 'cancelled'
     ORDER BY category ASC
 ", [':uid' => $userId]);
 

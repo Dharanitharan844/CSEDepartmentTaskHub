@@ -61,6 +61,12 @@ if ((int)$assignment['assigned_to'] !== $userId) {
     redirect('submissions/index.php');
 }
 
+// A cancelled task is no longer actionable, even via an old direct link.
+if ($assignment['task_status'] === 'cancelled') {
+    set_flash('warning', 'This task has been cancelled by the HOD. No further submissions are allowed.');
+    redirect('submissions/index.php');
+}
+
 // 2. Fetch Latest Submission to check Review State
 $previousSubmissions = db_fetch_all("
     SELECT * 
@@ -213,6 +219,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo = get_db_connection();
             $pdo->beginTransaction();
 
+            // Recheck under an InnoDB row lock so a task cancelled while the
+            // faculty member was completing the form cannot be submitted.
+            $taskStatusStmt = $pdo->prepare("SELECT status FROM tasks WHERE id = :tid FOR UPDATE");
+            $taskStatusStmt->execute([':tid' => (int)$assignment['task_id']]);
+            $liveTaskStatus = $taskStatusStmt->fetchColumn();
+            if ($liveTaskStatus === false || $liveTaskStatus === 'cancelled') {
+                throw new DomainException('This task has been cancelled or is no longer available. The submission was not saved.');
+            }
+
             // Insert into task_submissions
             $subInsertSql = "
                 INSERT INTO task_submissions (
@@ -347,6 +362,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             redirect('submissions/history.php?assignment_id=' . $assignmentId);
 
+        } catch (DomainException $e) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            set_flash('warning', $e->getMessage());
+            redirect('submissions/index.php');
         } catch (Throwable $e) {
             if (isset($pdo) && $pdo->inTransaction()) {
                 $pdo->rollBack();
