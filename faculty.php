@@ -4,7 +4,7 @@
  * 
  * PHP version 8.2+
  * Displays departmental faculty records retrieved via PDO prepared statements,
- * including academic designations, employee IDs, departmental portfolios,
+ * including academic designations, automatically generated display IDs, departmental portfolios,
  * contact details, assignment metrics, search, and filtering.
  */
 
@@ -24,7 +24,295 @@ $pageTitle = 'Faculty Directory';
 $activeNav = 'faculty';
 
 // -----------------------------------------------------------------------------
-// 1. Handle Profile / Status Updates (HOD and Administrator Only)
+// Responsibility management and faculty removal (HOD/Admin only)
+// ----------------------------------------------------------------------------- 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['create_responsibility', 'delete_responsibility', 'remove_faculty'], true)) {
+    if (!is_hod() && !is_admin()) {
+        set_flash('danger', 'Access denied. Only HOD/Admin can manage these records.');
+        redirect('faculty.php');
+    }
+
+    if (!validate_csrf_token($_POST['csrf_token'] ?? null)) {
+        set_flash('danger', 'Security verification failed. Please try again.');
+        redirect('faculty.php');
+    }
+
+    $action = (string)$_POST['action'];
+    try {
+        $pdo = get_db_connection();
+
+        if ($action === 'create_responsibility') {
+            $displayName = trim((string)($_POST['responsibility_name'] ?? ''));
+
+            if ($displayName === '' || mb_strlen($displayName) > 100) {
+                throw new RuntimeException('Enter a responsibility name (maximum 100 characters).');
+            }
+
+            // Generate the internal code automatically from the display name.
+            // Example: "Sports Coordinator" -> "SPORTS_COORDINATOR".
+            $baseCode = strtoupper(trim((string)preg_replace('/[^A-Za-z0-9]+/', '_', $displayName), '_'));
+            if ($baseCode === '') {
+                throw new RuntimeException('Please use a name containing letters or numbers.');
+            }
+            $code = substr($baseCode, 0, 50);
+
+            $checkName = $pdo->prepare('SELECT id FROM responsibilities WHERE display_name = :display_name LIMIT 1');
+            $checkName->execute([':display_name' => $displayName]);
+            if ($checkName->fetchColumn()) {
+                throw new RuntimeException('A responsibility with this name already exists.');
+            }
+
+            // Keep codes unique if another responsibility already uses the generated code.
+            $suffix = 2;
+            $checkCode = $pdo->prepare('SELECT id FROM responsibilities WHERE code = :code LIMIT 1');
+            while (true) {
+                $checkCode->execute([':code' => $code]);
+                if (!$checkCode->fetchColumn()) {
+                    break;
+                }
+                $tail = '_' . $suffix++;
+                $code = substr($baseCode, 0, 60 - strlen($tail)) . $tail;
+            }
+
+            $stmt = $pdo->prepare('INSERT INTO responsibilities (code, display_name, description) VALUES (:code, :display_name, NULL)');
+            $stmt->execute([
+                ':code' => $code,
+                ':display_name' => $displayName,
+            ]);
+            log_activity('create_responsibility', 'responsibility', (int)$pdo->lastInsertId(), ['code' => $code]);
+            set_flash('success', 'Departmental responsibility created successfully.');
+        } elseif ($action === 'delete_responsibility') {
+            $responsibilityId = (int)($_POST['responsibility_id'] ?? 0);
+            if ($responsibilityId <= 0) {
+                throw new RuntimeException('Invalid responsibility selected.');
+            }
+
+            $used = $pdo->prepare('SELECT COUNT(*) FROM faculty_roles WHERE responsibility_id = :id');
+            $used->execute([':id' => $responsibilityId]);
+            if ((int)$used->fetchColumn() > 0) {
+                throw new RuntimeException('This responsibility is assigned to faculty. Remove those assignments first, then delete it.');
+            }
+
+            $stmt = $pdo->prepare('DELETE FROM responsibilities WHERE id = :id');
+            $stmt->execute([':id' => $responsibilityId]);
+            if ($stmt->rowCount() === 0) {
+                throw new RuntimeException('Responsibility not found.');
+            }
+            log_activity('delete_responsibility', 'responsibility', $responsibilityId, ['deleted_by' => $currentUserId]);
+            set_flash('success', 'Responsibility deleted successfully.');
+        } elseif ($action === 'remove_faculty') {
+            $targetUserId = (int)($_POST['target_user_id'] ?? 0);
+
+            if ($targetUserId <= 0) {
+                throw new RuntimeException('Invalid faculty account selected.');
+            }
+            if ($targetUserId === $currentUserId) {
+                throw new RuntimeException('You cannot permanently delete your own account.');
+            }
+
+            // Lock the target account while validating and deleting it.
+            $targetStmt = $pdo->prepare("
+                SELECT u.id, u.full_name,
+                       GROUP_CONCAT(DISTINCT UPPER(r.name)) AS role_names
+                FROM users u
+                LEFT JOIN user_roles ur ON ur.user_id = u.id
+                LEFT JOIN roles r ON r.id = ur.role_id
+                WHERE u.id = :uid
+                GROUP BY u.id, u.full_name
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $pdo->beginTransaction();
+            $targetStmt->execute([':uid' => $targetUserId]);
+            $target = $targetStmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$target) {
+                throw new RuntimeException('Faculty account not found.');
+            }
+
+            $targetRoles = array_filter(array_map(
+                'trim',
+                explode(',', (string)($target['role_names'] ?? ''))
+            ));
+
+            // Never delete an HOD account from the faculty directory.
+            if (in_array('HOD', $targetRoles, true)) {
+                throw new RuntimeException('HOD accounts cannot be deleted from the Faculty Directory.');
+            }
+
+            $profileStmt = $pdo->prepare(
+                'SELECT id FROM faculty_profiles WHERE user_id = :uid LIMIT 1'
+            );
+            $profileStmt->execute([':uid' => $targetUserId]);
+            $profileId = (int)$profileStmt->fetchColumn();
+
+            if (!in_array('FACULTY', $targetRoles, true) && $profileId <= 0) {
+                throw new RuntimeException('The selected account is not a faculty account.');
+            }
+
+            /*
+             * Remove profile-owned responsibility links first. The account and
+             * profile are then deleted in the same transaction. Foreign keys
+             * protecting assignments, tasks, comments, submissions, or files
+             * may reject the users DELETE; in that case the transaction rolls
+             * back, preserving all records.
+             */
+            if ($profileId > 0) {
+                $deleteFacultyRoles = $pdo->prepare(
+                    'DELETE FROM faculty_roles WHERE faculty_id = :fid'
+                );
+                $deleteFacultyRoles->execute([':fid' => $profileId]);
+
+                $deleteProfile = $pdo->prepare(
+                    'DELETE FROM faculty_profiles WHERE id = :fid AND user_id = :uid'
+                );
+                $deleteProfile->execute([
+                    ':fid' => $profileId,
+                    ':uid' => $targetUserId
+                ]);
+            }
+
+            // Delete role mappings, then permanently delete the account.
+            $deleteUserRoles = $pdo->prepare(
+                'DELETE FROM user_roles WHERE user_id = :uid'
+            );
+            $deleteUserRoles->execute([':uid' => $targetUserId]);
+
+            $deleteUser = $pdo->prepare('DELETE FROM users WHERE id = :uid');
+            $deleteUser->execute([':uid' => $targetUserId]);
+
+            if ($deleteUser->rowCount() !== 1) {
+                throw new RuntimeException('The account was not deleted.');
+            }
+
+            $pdo->commit();
+
+            // Audit after commit so the audit record does not interfere with
+            // the account deletion transaction.
+            try {
+                log_activity('delete_faculty', 'user', $targetUserId, [
+                    'deleted_by' => $currentUserId,
+                    'deleted_name' => (string)$target['full_name']
+                ]);
+            } catch (Throwable $auditError) {
+                error_log('[FacultyHub] Could not write faculty deletion audit: ' . $auditError->getMessage());
+            }
+
+            set_flash('success', 'Faculty account and profile permanently deleted.');
+        }
+    } catch (Throwable $e) {
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[FacultyHub] Admin action error: ' . $e->getMessage());
+        set_flash('danger', APP_ENV === 'development' ? $e->getMessage() : 'Unable to complete the requested action. Check server logs.');
+    }
+    redirect('faculty.php');
+}
+
+// -----------------------------------------------------------------------------
+// 1. Handle faculty creation (HOD/Admin only)
+// -----------------------------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create_faculty') {
+    if (!is_hod() && !is_admin()) {
+        set_flash('danger', 'Access denied. Only HOD/Admin can create faculty accounts.');
+        redirect('faculty.php');
+    }
+    if (!validate_csrf_token($_POST['csrf_token'] ?? null)) {
+        set_flash('danger', 'Security verification failed. Please try again.');
+        redirect('faculty.php');
+    }
+
+    $fullName = trim((string)($_POST['full_name'] ?? ''));
+    $username = trim((string)($_POST['username'] ?? ''));
+    $email = strtolower(trim((string)($_POST['email'] ?? '')));
+    $password = (string)($_POST['password'] ?? '');
+    $designation = trim((string)($_POST['designation'] ?? 'Faculty Member'));
+    $department = trim((string)($_POST['department'] ?? 'Computer Science and Engineering'));
+    $phone = trim((string)($_POST['phone'] ?? ''));
+    $officeRoom = trim((string)($_POST['office_room'] ?? ''));
+    $qualification = trim((string)($_POST['qualification'] ?? ''));
+    $specialization = trim((string)($_POST['specialization'] ?? ''));
+    $responsibilityIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['responsibility_ids'] ?? [])), fn($v) => $v > 0)));
+
+    if ($fullName === '' || $username === '' || $email === '' || $password === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        set_flash('danger', 'Name, username, valid email and password are required.');
+        redirect('faculty.php');
+    }
+    if (!preg_match('/^[A-Za-z0-9_.-]{3,60}$/', $username)) {
+        set_flash('danger', 'Username must be 3–60 characters and contain only letters, numbers, dot, underscore or hyphen.');
+        redirect('faculty.php');
+    }
+    if (strlen($password) < 8) {
+        set_flash('danger', 'Password must contain at least 8 characters.');
+        redirect('faculty.php');
+    }
+
+    try {
+        $pdo = get_db_connection();
+        $pdo->beginTransaction();
+
+        $check = $pdo->prepare('SELECT id FROM users WHERE username = :username OR email = :email LIMIT 1');
+        $check->execute([':username' => $username, ':email' => $email]);
+        if ($check->fetchColumn()) {
+            $pdo->rollBack();
+            set_flash('danger', 'Username or email already exists. Please use a different one.');
+            redirect('faculty.php');
+        }
+        $stmt = $pdo->prepare("INSERT INTO users (username, email, password_hash, full_name, status) VALUES (:username, :email, :password_hash, :full_name, 'active')");
+        $stmt->execute([
+            ':username' => $username,
+            ':email' => $email,
+            ':password_hash' => password_hash($password, PASSWORD_DEFAULT),
+            ':full_name' => $fullName,
+        ]);
+        $newUserId = (int)$pdo->lastInsertId();
+
+        $facultyRole = $pdo->prepare("SELECT id FROM roles WHERE name = 'FACULTY' LIMIT 1");
+        $facultyRole->execute();
+        $facultyRoleId = (int)$facultyRole->fetchColumn();
+        if ($facultyRoleId < 1) {
+            throw new RuntimeException('FACULTY system role is missing from roles table.');
+        }
+        $assignSystemRole = $pdo->prepare('INSERT INTO user_roles (user_id, role_id) VALUES (:user_id, :role_id)');
+        $assignSystemRole->execute([':user_id' => $newUserId, ':role_id' => $facultyRoleId]);
+
+        $profile = $pdo->prepare('INSERT INTO faculty_profiles (user_id, employee_id, designation, department, phone, office_room, qualification, specialization) VALUES (:user_id, :employee_id, :designation, :department, :phone, :office_room, :qualification, :specialization)');
+        $profile->execute([
+            ':user_id' => $newUserId, ':employee_id' => 'AUTO-' . $newUserId, ':designation' => $designation,
+            ':department' => $department, ':phone' => ($phone !== '' ? $phone : null),
+            ':office_room' => ($officeRoom !== '' ? $officeRoom : null),
+            ':qualification' => ($qualification !== '' ? $qualification : null),
+            ':specialization' => ($specialization !== '' ? $specialization : null),
+        ]);
+        $profileId = (int)$pdo->lastInsertId();
+
+        if ($responsibilityIds) {
+            $validResp = $pdo->prepare('SELECT id FROM responsibilities WHERE id = :id');
+            $assignResp = $pdo->prepare('INSERT INTO faculty_roles (faculty_id, responsibility_id, academic_year, assigned_by) VALUES (:faculty_id, :responsibility_id, :academic_year, :assigned_by)');
+            foreach ($responsibilityIds as $rid) {
+                $validResp->execute([':id' => $rid]);
+                if ($validResp->fetchColumn()) {
+                    $assignResp->execute([
+                        ':faculty_id' => $profileId, ':responsibility_id' => $rid,
+                        ':academic_year' => date('Y') . '-' . (date('Y') + 1), ':assigned_by' => $currentUserId,
+                    ]);
+                }
+            }
+        }
+        $pdo->commit();
+        log_activity('create_faculty', 'user', $newUserId, ['created_by' => $currentUserId, 'employee_id' => 'AUTO-' . $newUserId]);
+        set_flash('success', 'Faculty account created successfully. System access role: FACULTY.');
+    } catch (Throwable $e) {
+        if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('[FacultyHub] Error creating faculty: ' . $e->getMessage());
+        set_flash('danger', 'Could not create faculty account: ' . (APP_ENV === 'development' ? $e->getMessage() : 'Please check server logs.'));
+    }
+    redirect('faculty.php');
+}
+
+// -----------------------------------------------------------------------------
+// 2. Handle profile, contact, status and responsibility updates
 // -----------------------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_faculty') {
     if (!is_hod() && !is_admin()) {
@@ -39,6 +327,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 
     $targetUserId = (int)($_POST['target_user_id'] ?? 0);
+    $fullName     = trim((string)($_POST['full_name'] ?? ''));
+    $email        = strtolower(trim((string)($_POST['email'] ?? '')));
+    $responsibilityIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['responsibility_ids'] ?? [])), fn($v) => $v > 0)));
     $designation   = sanitize_input($_POST['designation'] ?? '');
     $department    = sanitize_input($_POST['department'] ?? 'Computer Science and Engineering');
     $phone         = sanitize_input($_POST['phone'] ?? '');
@@ -48,8 +339,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $statusInput   = sanitize_input($_POST['status'] ?? 'active');
     $status        = in_array($statusInput, ['active', 'inactive', 'suspended'], true) ? $statusInput : 'active';
 
-    if ($targetUserId <= 0) {
-        set_flash('danger', 'Invalid faculty user specified.');
+    if ($targetUserId <= 0 || $fullName === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        set_flash('danger', 'Please provide a valid name and email address.');
         redirect('faculty.php');
     }
 
@@ -68,14 +359,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             redirect('faculty.php');
         }
 
-        // 2. Update user status in users table
-        $updateUserStmt = $pdo->prepare("UPDATE users SET status = :status WHERE id = :uid");
-        $updateUserStmt->execute([
-            ':status' => $status,
-            ':uid'    => $targetUserId
-        ]);
+        // Keep username/system access role unchanged; update identity fields only.
+        $duplicate = $pdo->prepare('SELECT id FROM users WHERE email = :email AND id <> :uid LIMIT 1');
+        $duplicate->execute([':email' => $email, ':uid' => $targetUserId]);
+        if ($duplicate->fetchColumn()) {
+            throw new RuntimeException('That email address is already used by another account.');
+        }
+        $updateUserStmt = $pdo->prepare('UPDATE users SET full_name = :full_name, email = :email, status = :status WHERE id = :uid');
+        $updateUserStmt->execute([':full_name' => $fullName, ':email' => $email, ':status' => $status, ':uid' => $targetUserId]);
 
-        // 3. Update or Insert faculty profile in faculty_profiles table
+        // Update or insert faculty profile
+
         $profileCheckStmt = $pdo->prepare("SELECT id FROM faculty_profiles WHERE user_id = :uid LIMIT 1");
         $profileCheckStmt->execute([':uid' => $targetUserId]);
         $existingProfile = $profileCheckStmt->fetch(PDO::FETCH_ASSOC);
@@ -101,7 +395,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 ':uid'    => $targetUserId
             ]);
         } else {
-            $empIdDefault = 'CSE-FAC-' . str_pad((string)$targetUserId, 2, '0', STR_PAD_LEFT);
+            $empIdDefault = 'AUTO-' . $targetUserId;
             $insertProfileStmt = $pdo->prepare("
                 INSERT INTO faculty_profiles 
                     (user_id, employee_id, designation, department, phone, office_room, qualification, specialization)
@@ -120,6 +414,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             ]);
         }
 
+        $profileIdStmt = $pdo->prepare('SELECT id FROM faculty_profiles WHERE user_id = :uid LIMIT 1');
+        $profileIdStmt->execute([':uid' => $targetUserId]);
+        $profileId = (int)$profileIdStmt->fetchColumn();
+        if ($profileId > 0) {
+            $pdo->prepare('DELETE FROM faculty_roles WHERE faculty_id = :fid')->execute([':fid' => $profileId]);
+            if ($responsibilityIds) {
+                $validResp = $pdo->prepare('SELECT id FROM responsibilities WHERE id = :id');
+                $assignResp = $pdo->prepare('INSERT INTO faculty_roles (faculty_id, responsibility_id, academic_year, assigned_by) VALUES (:faculty_id, :responsibility_id, :academic_year, :assigned_by)');
+                foreach ($responsibilityIds as $rid) {
+                    $validResp->execute([':id' => $rid]);
+                    if ($validResp->fetchColumn()) {
+                        $assignResp->execute([
+                            ':faculty_id' => $profileId, ':responsibility_id' => $rid,
+                            ':academic_year' => date('Y') . '-' . (date('Y') + 1), ':assigned_by' => $currentUserId,
+                        ]);
+                    }
+                }
+            }
+        }
+
         $pdo->commit();
 
         log_activity('update_faculty_profile', 'faculty_profile', $targetUserId, [
@@ -130,7 +444,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         ]);
 
         set_flash('success', 'Faculty profile for ' . e($targetUser['full_name']) . ' updated successfully.');
-    } catch (PDOException $e) {
+    } catch (Throwable $e) {
         if (isset($pdo) && $pdo->inTransaction()) {
             $pdo->rollBack();
         }
@@ -147,10 +461,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 $searchQuery    = sanitize_input($_GET['q'] ?? '');
 $deptFilter     = sanitize_input($_GET['dept'] ?? '');
 $desigFilter    = sanitize_input($_GET['desig'] ?? '');
-$statusFilter   = sanitize_input($_GET['status'] ?? '');
+$statusFilter   = sanitize_input($_GET['status'] ?? 'active');
 $roleFilter     = sanitize_input($_GET['role'] ?? '');
 $respFilter     = sanitize_input($_GET['resp'] ?? '');
-$sortBy         = sanitize_input($_GET['sort'] ?? 'name');
+$sortBy         = sanitize_input($_GET['sort'] ?? 'facid');
 $sortDir        = strtoupper(sanitize_input($_GET['dir'] ?? 'ASC')) === 'DESC' ? 'DESC' : 'ASC';
 
 // -----------------------------------------------------------------------------
@@ -185,7 +499,14 @@ try {
         $stats['active_faculty'] = (int)($statRow['active_faculty'] ?? 0);
     }
 
-    $taskCountRow = db_fetch_one("SELECT COUNT(*) AS c FROM task_assignments");
+    // Count only assignments linked to currently active tasks.
+    // Completed and cancelled tasks are retained in history but are not "active".
+    $taskCountRow = db_fetch_one("
+        SELECT COUNT(*) AS c
+        FROM task_assignments ta
+        INNER JOIN tasks t ON t.id = ta.task_id
+        WHERE t.status IN ('assigned', 'in_progress', 'under_review')
+    ");
     $stats['total_tasks'] = (int)($taskCountRow['c'] ?? 0);
 
     $portfolioCountRow = db_fetch_one("SELECT COUNT(DISTINCT responsibility_id) AS c FROM faculty_roles");
@@ -262,6 +583,7 @@ try {
     $whereSql = implode(' AND ', $whereClauses);
 
     $orderSql = match ($sortBy) {
+        'facid' => "CASE WHEN MAX(CASE WHEN r.name = 'HOD' THEN 1 ELSE 0 END) = 1 THEN 0 ELSE 1 END ASC, COALESCE(fp.id, u.id) {$sortDir}, u.id ASC",
         'empid' => "fp.employee_id {$sortDir}, u.full_name ASC",
         'desig' => "fp.designation {$sortDir}, u.full_name ASC",
         'dept'  => "fp.department {$sortDir}, u.full_name ASC",
@@ -307,6 +629,62 @@ try {
     ";
 
     $facultyList = db_fetch_all($sql, $queryParams);
+
+    /*
+     * Build stable display IDs independently from AUTO_INCREMENT profile IDs.
+     * HOD has a separate HOD identifier; regular faculty receive FAC-01, FAC-02...
+     * based on profile creation order. This avoids gaps after profiles are deleted.
+     */
+    $directoryRows = db_fetch_all("
+        SELECT u.id AS user_id,
+               fp.id AS profile_id,
+               MAX(CASE WHEN r.name = 'HOD' THEN 1 ELSE 0 END) AS is_hod
+        FROM users u
+        INNER JOIN user_roles ur ON ur.user_id = u.id
+        INNER JOIN roles r ON r.id = ur.role_id AND r.name IN ('FACULTY', 'HOD')
+        LEFT JOIN faculty_profiles fp ON fp.user_id = u.id
+        GROUP BY u.id, fp.id
+        ORDER BY CASE WHEN MAX(CASE WHEN r.name = 'HOD' THEN 1 ELSE 0 END) = 1 THEN 0 ELSE 1 END,
+                 COALESCE(fp.id, u.id) ASC,
+                 u.id ASC
+    ");
+
+    $directoryIds = [];
+    $facultySequence = 0;
+    foreach ($directoryRows as $directoryRow) {
+        $directoryUserId = (int)$directoryRow['user_id'];
+        if ((int)$directoryRow['is_hod'] === 1) {
+            $directoryIds[$directoryUserId] = [
+                'faculty_id' => '#HOD-01',
+                'employee_id' => 'CSE-HOD-01',
+                'is_hod' => true
+            ];
+        } else {
+            $facultySequence++;
+            $sequenceText = str_pad((string)$facultySequence, 2, '0', STR_PAD_LEFT);
+            $directoryIds[$directoryUserId] = [
+                'faculty_id' => '#FAC-' . $sequenceText,
+                'employee_id' => 'CSE-FAC-' . $sequenceText,
+                'is_hod' => false
+            ];
+        }
+    }
+
+    foreach ($facultyList as &$facultyRow) {
+        $directoryId = $directoryIds[(int)$facultyRow['user_id']] ?? null;
+        if ($directoryId !== null) {
+            $facultyRow['directory_faculty_id'] = $directoryId['faculty_id'];
+            $facultyRow['directory_employee_id'] = $directoryId['employee_id'];
+            $facultyRow['directory_is_hod'] = $directoryId['is_hod'];
+        } else {
+            $fallbackNumber = (int)($facultyRow['faculty_profile_id'] ?: $facultyRow['user_id']);
+            $fallbackText = str_pad((string)$fallbackNumber, 2, '0', STR_PAD_LEFT);
+            $facultyRow['directory_faculty_id'] = '#FAC-' . $fallbackText;
+            $facultyRow['directory_employee_id'] = (string)$facultyRow['employee_id'];
+            $facultyRow['directory_is_hod'] = false;
+        }
+    }
+    unset($facultyRow);
 } catch (PDOException $e) {
     $dbError = $e->getMessage();
     error_log('[FacultyHub] Query execution error: ' . $dbError);
@@ -329,6 +707,12 @@ require_once __DIR__ . '/includes/header.php';
     </div>
     <div class="d-flex align-items-center gap-2">
         <?php if (is_hod() || is_admin()): ?>
+            <button type="button" class="btn btn-success btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
+                <i class="bi bi-person-plus me-1"></i> Add Faculty
+            </button>
+            <button type="button" class="btn btn-outline-warning btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#responsibilityModal">
+                <i class="bi bi-briefcase me-1"></i> Responsibilities
+            </button>
             <a href="<?= base_url('tasks/assign.php') ?>" class="btn btn-primary btn-sm shadow-sm">
                 <i class="bi bi-clipboard2-plus me-1"></i> Assign Department Task
             </a>
@@ -338,6 +722,111 @@ require_once __DIR__ . '/includes/header.php';
         </a>
     </div>
 </div>
+
+<!-- ADD FACULTY MODAL (HOD/Admin only) -->
+<?php if (is_hod() || is_admin()): ?>
+<div class="modal fade" id="addFacultyModal" tabindex="-1" aria-labelledby="addFacultyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <form action="<?= base_url('faculty.php') ?>" method="POST">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="create_faculty">
+                <div class="modal-header bg-dark-navy text-white">
+                    <h5 class="modal-title" id="addFacultyModalLabel"><i class="bi bi-person-plus me-2"></i>Add Faculty Member</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-info small">New account receives the <strong>FACULTY</strong> system access role. Select departmental responsibilities separately below.</div>
+                    <div class="row g-3">
+                        <div class="col-md-6"><label class="form-label">Full Name *</label><input class="form-control" name="full_name" required maxlength="120"></div>
+                        <div class="col-md-6"><label class="form-label">Username *</label><input class="form-control" name="username" required minlength="3" maxlength="60" pattern="[A-Za-z0-9_.-]+" autocomplete="off"></div>
+                        <div class="col-md-6"><label class="form-label">Email *</label><input type="email" class="form-control" name="email" required maxlength="120"></div>
+                        <div class="col-md-6"><label class="form-label">Temporary Password * (min. 8 characters)</label><input type="password" class="form-control" name="password" required minlength="8" autocomplete="new-password"></div>
+                        <div class="col-md-6"><label class="form-label">Academic Designation *</label><input class="form-control" name="designation" required maxlength="100" value="Assistant Professor"></div>
+                        <div class="col-md-6"><label class="form-label">Department *</label><input class="form-control" name="department" required maxlength="100" value="Computer Science and Engineering"></div>
+                        <div class="col-md-6"><label class="form-label">Phone</label><input class="form-control" name="phone" maxlength="25"></div>
+                        <div class="col-md-6"><label class="form-label">Office / Room</label><input class="form-control" name="office_room" maxlength="50"></div>
+                        <div class="col-md-6"><label class="form-label">Qualification</label><input class="form-control" name="qualification" maxlength="150" placeholder="M.E., Ph.D., etc."></div>
+                        <div class="col-12"><label class="form-label">Specialization</label><input class="form-control" name="specialization" maxlength="255" placeholder="AI, DBMS, Networks, etc."></div>
+                        <div class="col-12"><label class="form-label">Departmental Responsibilities</label>
+                            <div class="border rounded p-3">
+                                <?php foreach ($allResponsibilities as $respOption): ?>
+                                    <label class="form-check d-flex align-items-center gap-2 mb-2">
+                                        <input class="form-check-input mt-0" type="checkbox" name="responsibility_ids[]" value="<?= (int)$respOption['id'] ?>">
+                                        <span><?= e($respOption['display_name']) ?> <small class="text-muted">(<?= e($respOption['code']) ?>)</small></span>
+                                    </label>
+                                <?php endforeach; ?>
+                                <?php if (!$allResponsibilities): ?><small class="text-muted">No responsibilities found. Add them to the responsibilities table first.</small><?php endif; ?>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-success"><i class="bi bi-person-check me-1"></i>Create Faculty Account</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if (is_hod() || is_admin()): ?>
+<!-- HOD/Admin: create and remove departmental responsibilities -->
+<div class="modal fade" id="responsibilityModal" tabindex="-1" aria-labelledby="responsibilityModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title" id="responsibilityModalLabel"><i class="bi bi-briefcase me-2"></i>Manage Departmental Responsibilities</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form action="<?= base_url('faculty.php') ?>" method="POST" class="border rounded p-3 mb-4">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="create_responsibility">
+                    <h6 class="fw-bold mb-3">Add New Responsibility</h6>
+                    <div class="row g-3 align-items-end">
+                        <div class="col-12 col-md-8">
+                            <label class="form-label" for="responsibility_name">Responsibility Name *</label>
+                            <input class="form-control" id="responsibility_name" name="responsibility_name" required maxlength="100" placeholder="e.g. Sports Coordinator">
+                        </div>
+                        <div class="col-12 col-md-4 d-grid">
+                            <button type="submit" class="btn btn-success"><i class="bi bi-plus-circle me-1"></i>Add Responsibility</button>
+                        </div>
+                    </div>
+                    <small class="text-secondary d-block mt-2">The system generates the internal code automatically.</small>
+                </form>
+
+                <h6 class="fw-bold mb-3">Existing Responsibilities</h6>
+                <?php if (!$allResponsibilities): ?>
+                    <p class="text-muted">No responsibilities have been created yet.</p>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle responsibility-table mb-0">
+                            <thead><tr><th>Responsibility Name</th><th class="text-center responsibility-action-heading">Action</th></tr></thead>
+                            <tbody>
+                            <?php foreach ($allResponsibilities as $managedResp): ?>
+                                <tr>
+                                    <td class="responsibility-name-cell"><?= e($managedResp['display_name']) ?></td>
+                                    <td class="text-center responsibility-action-cell">
+                                        <form action="<?= base_url('faculty.php') ?>" method="POST" class="m-0 d-inline-flex" onsubmit="return confirm('Delete this responsibility? This is allowed only when no faculty member is assigned to it.');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="action" value="delete_responsibility">
+                                            <input type="hidden" name="responsibility_id" value="<?= (int)$managedResp['id'] ?>">
+                                            <button type="submit" class="btn btn-outline-danger btn-sm responsibility-delete-btn"><i class="bi bi-trash me-1"></i>Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Database Error Alert (Graceful Error Handling) -->
 <?php if ($dbError !== null): ?>
@@ -476,8 +965,9 @@ require_once __DIR__ . '/includes/header.php';
             <!-- Sort Option -->
             <div class="col-sm-6 col-md-3 col-lg-2">
                 <select name="sort" class="form-select form-select-sm" id="filter-sort">
+                    <option value="facid" <?= ($sortBy === 'facid') ? 'selected' : '' ?>>Sort: Faculty ID (Ascending)</option>
                     <option value="name" <?= ($sortBy === 'name') ? 'selected' : '' ?>>Sort: Name</option>
-                    <option value="empid" <?= ($sortBy === 'empid') ? 'selected' : '' ?>>Sort: Employee ID</option>
+                    <option value="empid" <?= ($sortBy === 'empid') ? 'selected' : '' ?>>Sort: Employee ID (Generated)</option>
                     <option value="desig" <?= ($sortBy === 'desig') ? 'selected' : '' ?>>Sort: Designation</option>
                     <option value="tasks" <?= ($sortBy === 'tasks') ? 'selected' : '' ?>>Sort: Tasks Assigned</option>
                 </select>
@@ -488,7 +978,7 @@ require_once __DIR__ . '/includes/header.php';
                 <button type="submit" class="btn btn-primary btn-sm flex-grow-1" title="Apply Filters">
                     <i class="bi bi-funnel"></i>
                 </button>
-                <?php if ($searchQuery !== '' || $deptFilter !== '' || $desigFilter !== '' || $statusFilter !== '' || $roleFilter !== '' || $respFilter !== '' || $sortBy !== 'name'): ?>
+                <?php if ($searchQuery !== '' || $deptFilter !== '' || $desigFilter !== '' || $statusFilter !== '' || $roleFilter !== '' || $respFilter !== '' || $sortBy !== 'facid'): ?>
                     <a href="<?= base_url('faculty.php') ?>" class="btn btn-outline-secondary btn-sm" title="Clear Filters">
                         <i class="bi bi-x-lg"></i>
                     </a>
@@ -577,9 +1067,16 @@ require_once __DIR__ . '/includes/header.php';
                         <?php foreach ($facultyList as $faculty): 
                             $userId      = (int)$faculty['user_id'];
                             $profileId   = (int)($faculty['faculty_profile_id'] ?? 0);
-                            $formattedId = '#FAC-' . str_pad((string)($profileId > 0 ? $profileId : $userId), 2, '0', STR_PAD_LEFT);
+                            $formattedId = (string)($faculty['directory_faculty_id'] ?? '#FAC-' . str_pad((string)($profileId > 0 ? $profileId : $userId), 2, '0', STR_PAD_LEFT));
                             $rolesList   = explode(', ', $faculty['system_roles'] ?? 'FACULTY');
                             $isHodMember = in_array('HOD', $rolesList, true);
+                            $displayEmployeeId = (string)($faculty['directory_employee_id'] ?? $faculty['employee_id']);
+                            $assignedResponsibilityIds = [];
+                            if (!empty($faculty['faculty_profile_id'])) {
+                                $respIdStmt = $pdo->prepare('SELECT responsibility_id FROM faculty_roles WHERE faculty_id = :fid');
+                                $respIdStmt->execute([':fid' => (int)$faculty['faculty_profile_id']]);
+                                $assignedResponsibilityIds = array_map('intval', $respIdStmt->fetchAll(PDO::FETCH_COLUMN));
+                            }
 
                             // Initial badge letters
                             $nameParts = explode(' ', trim($faculty['full_name']));
@@ -621,7 +1118,7 @@ require_once __DIR__ . '/includes/header.php';
                             <!-- Employee ID -->
                             <td>
                                 <span class="badge bg-light text-dark border font-monospace px-2 py-1">
-                                    <?= e($faculty['employee_id']) ?>
+                                    <?= e($displayEmployeeId) ?>
                                 </span>
                             </td>
 
@@ -701,6 +1198,7 @@ require_once __DIR__ . '/includes/header.php';
                                         >
                                             <i class="bi bi-clipboard2-plus"></i>
                                         </a>
+
                                     <?php endif; ?>
                                 </div>
                             </td>
@@ -735,7 +1233,7 @@ require_once __DIR__ . '/includes/header.php';
                                                     </h6>
                                                     <dl class="row mb-0 small">
                                                         <dt class="col-sm-5 text-secondary">Employee ID:</dt>
-                                                        <dd class="col-sm-7 fw-semibold font-monospace"><?= e($faculty['employee_id']) ?></dd>
+                                                        <dd class="col-sm-7 fw-semibold font-monospace"><?= e($displayEmployeeId) ?></dd>
 
                                                         <dt class="col-sm-5 text-secondary">Username:</dt>
                                                         <dd class="col-sm-7 font-monospace">@<?= e($faculty['username']) ?></dd>
@@ -855,9 +1353,32 @@ require_once __DIR__ . '/includes/header.php';
 
                                             <div class="modal-body p-4">
                                                 <div class="alert alert-secondary py-2 small mb-3">
-                                                    Updating credentials for <strong><?= e($faculty['full_name']) ?></strong> (<?= e($faculty['employee_id']) ?>)
+                                                    Updating credentials for <strong><?= e($faculty['full_name']) ?></strong> (<?= e($displayEmployeeId) ?>)
                                                 </div>
 
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-semibold">Full Name</label>
+                                                    <input type="text" name="full_name" class="form-control form-control-sm" value="<?= e($faculty['full_name']) ?>" required maxlength="120">
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-semibold">Email</label>
+                                                    <input type="email" name="email" class="form-control form-control-sm" value="<?= e($faculty['email']) ?>" required maxlength="120">
+                                                </div>
+                                                <div class="alert alert-info py-2 small mb-3">
+                                                    Faculty and employee IDs are generated automatically from the current faculty sequence.
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label small fw-semibold">Departmental Responsibilities</label>
+                                                    <div class="border rounded p-2">
+                                                        <?php foreach ($allResponsibilities as $respOption): ?>
+                                                            <label class="form-check d-flex align-items-center gap-2 mb-1">
+                                                                <input class="form-check-input mt-0" type="checkbox" name="responsibility_ids[]" value="<?= (int)$respOption['id'] ?>" <?= in_array((int)$respOption['id'], $assignedResponsibilityIds, true) ? 'checked' : '' ?>>
+                                                                <span><?= e($respOption['display_name']) ?></span>
+                                                            </label>
+                                                        <?php endforeach; ?>
+                                                        <?php if (!$allResponsibilities): ?><small class="text-muted">No responsibilities are configured in the database.</small><?php endif; ?>
+                                                    </div>
+                                                </div>
                                                 <div class="mb-3">
                                                     <label class="form-label small fw-semibold">Academic Designation</label>
                                                     <input 
@@ -935,11 +1456,25 @@ require_once __DIR__ . '/includes/header.php';
                                                 </div>
                                             </div>
 
-                                            <div class="modal-footer bg-light py-2">
-                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                                                <button type="submit" class="btn btn-primary btn-sm">
-                                                    <i class="bi bi-save me-1"></i> Save Changes
-                                                </button>
+                                            <div class="modal-footer bg-light py-2 d-flex flex-wrap justify-content-between gap-2">
+                                                <div>
+                                                    <?php if (!$isHodMember && $userId !== $currentUserId): ?>
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-outline-danger btn-sm js-remove-faculty"
+                                                            data-faculty-id="<?= (int)$userId ?>"
+                                                            data-faculty-name="<?= e($faculty['full_name']) ?>"
+                                                        >
+                                                            <i class="bi bi-trash me-1"></i> Delete Faculty
+                                                        </button>
+                                                    <?php endif; ?>
+                                                </div>
+                                                <div class="d-flex gap-2">
+                                                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="submit" class="btn btn-primary btn-sm">
+                                                        <i class="bi bi-save me-1"></i> Save Changes
+                                                    </button>
+                                                </div>
                                             </div>
                                         </form>
                                     </div>
@@ -954,6 +1489,137 @@ require_once __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </div>
 </div>
+
+<!-- Delete action is placed inside Edit Faculty to keep the directory action column tidy. -->
+<script>
+(function () {
+    // Delegated click handler avoids fragile inline JavaScript/HTML quoting.
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('.js-remove-faculty');
+        if (!button) return;
+
+        event.preventDefault();
+
+        const facultyId = button.dataset.facultyId;
+        const facultyName = button.dataset.facultyName || 'this faculty member';
+
+        if (!facultyId) {
+            window.alert('Faculty ID is missing. Refresh the page and try again.');
+            return;
+        }
+
+        const confirmed = window.confirm(
+            'PERMANENTLY DELETE ' + facultyName +
+            '? This removes the faculty account and profile. If task history still references this account, the database will block deletion. This action cannot be undone.'
+        );
+        if (!confirmed) return;
+
+        // Use the CSRF token from this edit modal, then fall back to the page.
+        const modal = button.closest('.modal');
+        let csrfInput = modal ? modal.querySelector('input[name="csrf_token"]') : null;
+        if (!csrfInput) csrfInput = document.querySelector('input[name="csrf_token"]');
+
+        if (!csrfInput || !csrfInput.value) {
+            window.alert('Security token was not found. Refresh the page and try again.');
+            return;
+        }
+
+        // Submit a separate POST so the edit form's required fields do not block removal.
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '<?= e(base_url('faculty.php')) ?>';
+        form.style.display = 'none';
+
+        [
+            ['action', 'remove_faculty'],
+            ['target_user_id', String(facultyId)],
+            ['csrf_token', csrfInput.value]
+        ].forEach(function (pair) {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = pair[0];
+            input.value = pair[1];
+            form.appendChild(input);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
+    });
+})();
+</script>
+
+<!-- Responsibility form/table alignment fix -->
+<style>
+    #responsibilityModal .responsibility-table {
+        width: 100%;
+        table-layout: fixed;
+    }
+    #responsibilityModal .responsibility-table th,
+    #responsibilityModal .responsibility-table td {
+        vertical-align: middle;
+        padding: 14px 16px;
+    }
+    #responsibilityModal .responsibility-table th:first-child,
+    #responsibilityModal .responsibility-name-cell {
+        width: 68%;
+        overflow-wrap: anywhere;
+    }
+    #responsibilityModal .responsibility-action-heading,
+    #responsibilityModal .responsibility-action-cell {
+        width: 32%;
+        text-align: center !important;
+        white-space: nowrap;
+    }
+    #responsibilityModal .responsibility-delete-btn {
+        min-width: 104px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+    }
+    #responsibilityModal .responsibility-table tbody tr {
+        height: 58px;
+    }
+    #responsibilityModal .text-secondary {
+        color: #b7c4d8 !important;
+    }
+    @media (max-width: 575.98px) {
+        #responsibilityModal .responsibility-table th,
+        #responsibilityModal .responsibility-table td {
+            padding: 10px 8px;
+        }
+        #responsibilityModal .responsibility-table th:first-child,
+        #responsibilityModal .responsibility-name-cell {
+            width: 60%;
+        }
+        #responsibilityModal .responsibility-action-heading,
+        #responsibilityModal .responsibility-action-cell {
+            width: 40%;
+        }
+        #responsibilityModal .responsibility-delete-btn {
+            min-width: 86px;
+        }
+    }
+</style>
+
+<!-- Faculty modal visibility and scrolling fix -->
+<style>
+#addFacultyModal .modal-dialog,#responsibilityModal .modal-dialog,[id^="viewFacultyModal"] .modal-dialog,[id^="editFacultyModal"] .modal-dialog{max-width:min(960px,calc(100vw - 24px));margin:12px auto}
+#addFacultyModal .modal-content,#responsibilityModal .modal-content,[id^="viewFacultyModal"] .modal-content,[id^="editFacultyModal"] .modal-content{background:#111c2e!important;color:#eaf0ff!important;border:1px solid #394866!important;border-radius:14px!important;overflow:hidden;box-shadow:0 22px 70px #0008!important}
+#addFacultyModal .modal-header,#responsibilityModal .modal-header,[id^="viewFacultyModal"] .modal-header,[id^="editFacultyModal"] .modal-header{background:#2e2453!important;color:#fff!important;border-bottom:1px solid #4b3b76!important}
+#addFacultyModal .modal-title,#responsibilityModal .modal-title,[id^="viewFacultyModal"] .modal-title,[id^="editFacultyModal"] .modal-title{color:#fff!important}
+#addFacultyModal .modal-body,#responsibilityModal .modal-body,[id^="viewFacultyModal"] .modal-body,[id^="editFacultyModal"] .modal-body{color:#eaf0ff!important;max-height:calc(100vh - 190px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#7160a8 #172338}
+#addFacultyModal label,#responsibilityModal label,[id^="editFacultyModal"] label{color:#eaf0ff!important;display:block;margin-bottom:.4rem;font-weight:600}
+#addFacultyModal .form-control,#addFacultyModal .form-select,#addFacultyModal textarea,#responsibilityModal .form-control,#responsibilityModal .form-select,#responsibilityModal textarea,[id^="editFacultyModal"] .form-control,[id^="editFacultyModal"] .form-select,[id^="editFacultyModal"] textarea{min-height:42px;color:#f8fafc!important;background:#0b1728!important;border:1px solid #465775!important;border-radius:7px!important}
+#addFacultyModal .form-control::placeholder,#responsibilityModal .form-control::placeholder,[id^="editFacultyModal"] .form-control::placeholder{color:#a8b6ca!important;opacity:1}
+#addFacultyModal .form-control:focus,#addFacultyModal .form-select:focus,#responsibilityModal .form-control:focus,#responsibilityModal .form-select:focus,[id^="editFacultyModal"] .form-control:focus,[id^="editFacultyModal"] .form-select:focus{border-color:#a78bfa!important;box-shadow:0 0 0 .2rem #a78bfa33!important}
+#addFacultyModal .form-check,#responsibilityModal .form-check,[id^="editFacultyModal"] .form-check{display:flex;align-items:center;gap:.65rem;padding:.45rem .6rem;margin:0 0 .25rem;border-radius:6px}
+#addFacultyModal .form-check-input,#responsibilityModal .form-check-input,[id^="editFacultyModal"] .form-check-input{flex:0 0 auto;margin:0!important}
+#addFacultyModal .modal-footer,#responsibilityModal .modal-footer,[id^="viewFacultyModal"] .modal-footer,[id^="editFacultyModal"] .modal-footer{display:flex;flex-wrap:wrap;gap:.5rem;background:#172338!important;border-top:1px solid #394866!important;padding:14px 20px!important}
+#addFacultyModal .btn-close,#responsibilityModal .btn-close,[id^="viewFacultyModal"] .btn-close,[id^="editFacultyModal"] .btn-close{filter:invert(1) grayscale(100%) brightness(200%);opacity:.9}
+#addFacultyModal .border,#responsibilityModal .border,[id^="editFacultyModal"] .border{border-color:#394866!important}
+@media(max-width:767.98px){#addFacultyModal .modal-dialog,#responsibilityModal .modal-dialog,[id^="viewFacultyModal"] .modal-dialog,[id^="editFacultyModal"] .modal-dialog{max-width:calc(100vw - 16px);margin:8px auto}#addFacultyModal .modal-body,#responsibilityModal .modal-body,[id^="viewFacultyModal"] .modal-body,[id^="editFacultyModal"] .modal-body{max-height:calc(100vh - 170px);padding:16px!important}#addFacultyModal .modal-footer,#responsibilityModal .modal-footer,[id^="viewFacultyModal"] .modal-footer,[id^="editFacultyModal"] .modal-footer{padding:12px 16px!important}}
+</style>
 
 <?php
 require_once __DIR__ . '/includes/footer.php';

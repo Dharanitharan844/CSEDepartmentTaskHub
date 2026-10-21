@@ -44,7 +44,7 @@ if ($loggedIn) {
                 [
                     'title' => 'Department Tasks',
                     'count' => (int) db_fetch_value(
-                        'SELECT COUNT(*) FROM tasks'
+                        "SELECT COUNT(*) FROM tasks WHERE status <> 'cancelled'"
                     ),
                     'icon' => 'bi-list-task',
                     'color' => 'purple'
@@ -60,7 +60,9 @@ if ($loggedIn) {
                 [
                     'title' => 'Task Assignments',
                     'count' => (int) db_fetch_value(
-                        'SELECT COUNT(*) FROM task_assignments'
+                        "SELECT COUNT(*) FROM task_assignments ta
+                         JOIN tasks t ON t.id = ta.task_id
+                         WHERE t.status <> 'cancelled'"
                     ),
                     'icon' => 'bi-clipboard-check',
                     'color' => 'amber'
@@ -70,7 +72,9 @@ if ($loggedIn) {
                     'count' => (int) db_fetch_value(
                         "SELECT COUNT(*)
                          FROM task_submissions ts
-                         WHERE ts.review_status = 'PENDING_REVIEW'
+                         JOIN tasks t ON t.id = ts.task_id
+                         WHERE t.status <> 'cancelled'
+                         AND ts.review_status = 'PENDING_REVIEW'
                          AND ts.attempt_number = (
                              SELECT MAX(ts2.attempt_number)
                              FROM task_submissions ts2

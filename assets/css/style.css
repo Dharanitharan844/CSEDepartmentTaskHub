@@ -2024,3 +2024,71 @@ input[name="review_decision"]:checked {
         padding: 6px 8px !important;
     }
 }
+
+/* Faculty Add/Edit Modal UI Fix */
+.modal-content {
+    background-color: #111c2e !important;
+    color: #f1f5f9 !important;
+    border: 1px solid #334155 !important;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.modal-header,
+.modal-footer {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: #334155 !important;
+}
+
+.modal-title,
+.modal-content label,
+.modal-content .form-label {
+    color: #f1f5f9 !important;
+}
+
+.modal-body {
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 24px;
+}
+
+.modal-content .form-control,
+.modal-content .form-select,
+.modal-content textarea {
+    background-color: #0b1728 !important;
+    color: #f8fafc !important;
+    border: 1px solid #475569 !important;
+    border-radius: 7px;
+}
+
+.modal-content .form-control:focus,
+.modal-content .form-select:focus {
+    border-color: #a78bfa !important;
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.2);
+}
+
+.modal-content .form-control::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1;
+}
+
+.modal-content .btn-close {
+    filter: invert(1);
+}
+
+.modal-dialog {
+    margin-top: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 768px) {
+    .modal-dialog {
+        margin: 10px;
+    }
+
+    .modal-body {
+        max-height: 75vh;
+        padding: 16px;
+    }
+}

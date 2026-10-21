@@ -21,6 +21,85 @@ $userId = current_user_id();
 $pageTitle = 'Department Tasks';
 $activeNav = 'tasks';
 
+// -----------------------------------------------------------------------------
+// Permanently delete a cancelled task (HOD/Admin only).
+// Related rows are handled by database foreign-key rules; if a restrictive
+// relationship prevents deletion, the transaction is rolled back safely.
+// -----------------------------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete_cancelled_task') {
+    if (!is_hod() && !is_admin()) {
+        set_flash('danger', 'Access denied. Only HOD/Admin can delete tasks.');
+        redirect('tasks/index.php');
+    }
+
+    if (!validate_csrf_token($_POST['csrf_token'] ?? null)) {
+        set_flash('danger', 'Security verification failed. Please refresh the page and try again.');
+        redirect('tasks/index.php');
+    }
+
+    $taskId = filter_input(INPUT_POST, 'task_id', FILTER_VALIDATE_INT);
+    if (!$taskId || $taskId < 1) {
+        set_flash('danger', 'Invalid task selected.');
+        redirect('tasks/index.php');
+    }
+
+    try {
+        $pdo = get_db_connection();
+        $pdo->beginTransaction();
+
+        // Lock the record and ensure only cancelled tasks can be permanently deleted.
+        $check = $pdo->prepare("SELECT id, title, status FROM tasks WHERE id = :id FOR UPDATE");
+        $check->execute([':id' => $taskId]);
+        $taskToDelete = $check->fetch(PDO::FETCH_ASSOC);
+
+        if (!$taskToDelete) {
+            throw new RuntimeException('Task not found. It may already have been deleted.');
+        }
+
+        if (strtolower((string)$taskToDelete['status']) !== 'cancelled') {
+            throw new RuntimeException('Only cancelled tasks can be permanently deleted. Cancel the task first.');
+        }
+
+        $delete = $pdo->prepare("DELETE FROM tasks WHERE id = :id AND status = 'cancelled'");
+        $delete->execute([':id' => $taskId]);
+
+        if ($delete->rowCount() !== 1) {
+            throw new RuntimeException('The cancelled task could not be deleted. Please refresh and try again.');
+        }
+
+        $pdo->commit();
+
+        try {
+            log_activity('delete_cancelled_task', 'task', (int)$taskId, [
+                'title' => (string)$taskToDelete['title'],
+                'status' => 'cancelled'
+            ]);
+        } catch (Throwable $logException) {
+            // Audit logging must not turn a successful delete into a failed response.
+            error_log('Task deletion audit log failed: ' . $logException->getMessage());
+        }
+
+        set_flash('success', 'Cancelled task "' . (string)$taskToDelete['title'] . '" was permanently deleted.');
+    } catch (Throwable $exception) {
+        if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+
+        error_log('Cancelled task deletion failed for task ' . (int)$taskId . ': ' . $exception->getMessage());
+
+        if ($exception instanceof RuntimeException) {
+            set_flash('danger', $exception->getMessage());
+        } else {
+            set_flash(
+                'danger',
+                'The task could not be deleted because related records may still reference it. No changes were made. Check the database foreign-key relationships before retrying.'
+            );
+        }
+    }
+
+    redirect('tasks/index.php');
+}
+
 $searchQuery    = sanitize_input($_GET['q'] ?? '');
 $categoryFilter = sanitize_input($_GET['category'] ?? '');
 $statusFilter   = sanitize_input($_GET['status'] ?? '');
@@ -243,6 +322,19 @@ require_once dirname(__DIR__) . '/includes/header.php';
                                         <a href="<?= base_url('tasks/edit.php?id=' . $t['task_id']) ?>" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 0.78rem;" title="Edit Task">
                                             <i class="bi bi-pencil"></i>
                                         </a>
+                                    <?php endif; ?>
+                                    <?php if ($isHodOrAdmin && strtolower((string)$t['status']) === 'cancelled'): ?>
+                                        <form method="POST" action="<?= base_url('tasks/index.php') ?>" class="d-inline"
+                                              onsubmit="return confirm('Permanently delete this cancelled task and its related task records? This action cannot be undone.');">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="action" value="delete_cancelled_task">
+                                            <input type="hidden" name="task_id" value="<?= (int)$t['task_id'] ?>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2"
+                                                    style="font-size: 0.78rem;" title="Permanently Delete Cancelled Task"
+                                                    aria-label="Delete cancelled task">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
                                     <?php endif; ?>
                                     <?php if (!empty($t['current_user_assignment_id']) && $t['status'] !== 'cancelled'): ?>
                                         <a href="<?= base_url('submissions/submit.php?assignment_id=' . $t['current_user_assignment_id']) ?>" class="btn btn-sm btn-primary py-1 px-2" style="font-size: 0.78rem;" title="Submit Work">

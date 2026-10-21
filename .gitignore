@@ -1,25 +1,27 @@
-# Dependency directories
+
+# Dependencies
 /vendor/
 /node_modules/
 
-# Environment and local configurations (contain sensitive credentials)
-config/config.local.php
+# Local configuration and secrets
+/config/config.php
+/config/config.local.php
 .env
 .env.*
 !.env.example
 
-# Local storage and user uploaded files
-uploads/*
-!uploads/.gitkeep
-!uploads/.htaccess
+# Uploaded files
+/uploads/*
+!/uploads/.gitkeep
+!/uploads/.htaccess
 
-# Log files and cache
+# Logs and cache
 *.log
-logs/
-cache/
-tmp/
+/logs/
+/cache/
+/tmp/
 
-# IDE and Editor files
+# IDE files
 .vscode/
 .idea/
 *.sublime-project
@@ -27,14 +29,13 @@ tmp/
 .project
 .settings/
 
-# Operating System files
+# Operating system files
 .DS_Store
 Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# XAMPP / Apache temporary files
+# Temporary and backup files
 *.tmp
 *.bak
 *.swp
-config/config.php
