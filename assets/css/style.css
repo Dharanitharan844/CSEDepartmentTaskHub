@@ -2227,4 +2227,501 @@ main .table tbody td,
 main .list-group-item {
     transition: background-color 0.2s ease, color 0.2s ease;
 }
->>>>>>> d45a85b0036d84bbbdb0b168f9be202197e26fb7
+
+
+
+
+
+
+
+
+
+
+/* ==========================================
+   HOD Evaluation Portal - Priority Row Colors
+   ========================================== */
+
+/* Urgent - Red */
+table.table tbody tr.priority-row-urgent {
+    --priority-bg: #dc2626;
+    --priority-text: #ffffff;
+}
+
+/* High - Orange */
+table.table tbody tr.priority-row-high {
+    --priority-bg: #ea580c;
+    --priority-text: #ffffff;
+}
+
+/* Medium - Yellow */
+table.table tbody tr.priority-row-medium {
+    --priority-bg: #facc15;
+    --priority-text: #422006;
+}
+
+/* LOW priority - Grey */
+table.table tbody tr.priority-row-low {
+    --priority-bg: #475569;
+    --priority-text: #ffffff;
+}
+
+/* Apply color to the ENTIRE row */
+table.table tbody tr[class*="priority-row-"] > td {
+    --bs-table-bg: var(--priority-bg);
+    --bs-table-color: var(--priority-text);
+
+    background-color: var(--priority-bg) !important;
+    color: var(--priority-text) !important;
+    box-shadow: none !important;
+}
+
+/* Keep task details readable */
+table.table tbody tr[class*="priority-row-"] > td .text-dark,
+table.table tbody tr[class*="priority-row-"] > td .text-muted,
+table.table tbody tr[class*="priority-row-"] > td .text-secondary {
+    color: var(--priority-text) !important;
+}
+
+
+
+
+
+/* ================================================
+   DEPARTMENT TASKS DIRECTORY — MINIMAL REDESIGN
+   ================================================ */
+
+/* Filter card theme integration */
+.tasks-filter-card {
+    background: #122235 !important;
+    border: 1px solid #30425a !important;
+    border-radius: 14px;
+}
+
+.tasks-filter-card .form-control,
+.tasks-filter-card .form-select,
+.tasks-filter-card .input-group-text {
+    background-color: #0b1726;
+    border-color: #30425a;
+    color: #e2e8f0;
+}
+
+.tasks-filter-card .form-control:focus,
+.tasks-filter-card .form-select:focus {
+    background-color: #0b1726;
+    border-color: #6366f1;
+    color: #ffffff;
+    box-shadow: 0 0 0 0.2rem rgba(99, 102, 241, 0.25);
+}
+
+.tasks-filter-card .form-control::placeholder {
+    color: #64748b;
+}
+
+.tasks-filter-card .input-group-text {
+    color: #64748b;
+}
+
+.tasks-filter-card .btn-dark {
+    background-color: #1e334d;
+    border-color: #30425a;
+    color: #ffffff;
+}
+
+.tasks-filter-card .btn-dark:hover {
+    background-color: #2b4668;
+    border-color: #435e82;
+}
+
+.tasks-filter-card .btn-outline-secondary {
+    border-color: #30425a;
+    color: #94a3b8;
+}
+
+.tasks-filter-card .btn-outline-secondary:hover {
+    background-color: #1e334d;
+    color: #ffffff;
+}
+
+/* Responsive card grid */
+.department-task-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 30px;
+}
+
+/* Minimal Card: Uniform Dark Navy Background */
+.department-task-grid .department-task-item {
+    background: #122235 !important;
+    border: 1px solid #30425a !important;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 220px;
+    box-sizing: border-box;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.department-task-grid .department-task-item:hover {
+    transform: translateY(-2px);
+    border-color: #425979 !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+/* Top Row: Category (Left) | Priority (Right) */
+.department-task-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 26px;
+}
+
+/* Base Badge */
+.department-task-grid .task-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.25;
+    border-radius: 6px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    border: 1px solid transparent !important;
+}
+
+/* Category Fallback (defined before specific categories) */
+.department-task-grid .task-badge-category {
+    background-color: #475569 !important;
+    color: #ffffff !important;
+    border-color: #475569 !important;
+}
+
+/* --- 1. Academic Category Badges --- */
+/* Curriculum — Purple (#7c3aed) */
+.department-task-grid .task-badge.task-cat-curriculum,
+.department-task-grid .task-cat-curriculum {
+    background-color: #7c3aed !important;
+    color: #ffffff !important;
+    border-color: #7c3aed !important;
+}
+
+/* Examination — Blue (#2563eb) */
+.department-task-grid .task-badge.task-cat-examination,
+.department-task-grid .task-cat-examination {
+    background-color: #2563eb !important;
+    color: #ffffff !important;
+    border-color: #2563eb !important;
+}
+
+/* Accreditation — Green (#059669) */
+.department-task-grid .task-badge.task-cat-accreditation,
+.department-task-grid .task-cat-accreditation {
+    background-color: #059669 !important;
+    color: #ffffff !important;
+    border-color: #059669 !important;
+}
+
+/* Infrastructure — Cyan (#0891b2) */
+.department-task-grid .task-badge.task-cat-infrastructure,
+.department-task-grid .task-cat-infrastructure {
+    background-color: #0891b2 !important;
+    color: #ffffff !important;
+    border-color: #0891b2 !important;
+}
+
+/* Student Affairs — Rose (#e11d48) */
+.department-task-grid .task-badge.task-cat-student-affairs,
+.department-task-grid .task-badge.task-cat-student_affairs,
+.department-task-grid .task-cat-student-affairs {
+    background-color: #e11d48 !important;
+    color: #ffffff !important;
+    border-color: #e11d48 !important;
+}
+
+/* Admissions — Deep Orange (#ea580c) */
+.department-task-grid .task-badge.task-cat-admissions,
+.department-task-grid .task-cat-admissions {
+    background-color: #ea580c !important;
+    color: #ffffff !important;
+    border-color: #ea580c !important;
+}
+
+/* General / Other Categories — Slate (#475569) */
+.department-task-grid .task-badge.task-cat-general,
+.department-task-grid .task-cat-general {
+    background-color: #475569 !important;
+    color: #ffffff !important;
+    border-color: #475569 !important;
+}
+
+/* --- 2. Priority Badges --- */
+/* Priority Fallback (defined before specific priorities) */
+.department-task-grid .task-badge-priority {
+    background-color: #64748b !important;
+    color: #ffffff !important;
+    border-color: #64748b !important;
+}
+
+/* Urgent — Red (#dc2626) */
+.department-task-grid .task-badge.task-pri-urgent,
+.department-task-grid .task-pri-urgent {
+    background-color: #dc2626 !important;
+    color: #ffffff !important;
+    border-color: #dc2626 !important;
+}
+
+/* High — Orange (#f97316) */
+.department-task-grid .task-badge.task-pri-high,
+.department-task-grid .task-pri-high {
+    background-color: #f97316 !important;
+    color: #ffffff !important;
+    border-color: #f97316 !important;
+}
+
+/* Medium — Yellow (#facc15) with dark text */
+.department-task-grid .task-badge.task-pri-medium,
+.department-task-grid .task-pri-medium {
+    background-color: #facc15 !important;
+    color: #0f172a !important;
+    border-color: #facc15 !important;
+    font-weight: 700 !important;
+}
+
+/* Low — Grey (#64748b) */
+.department-task-grid .task-badge.task-pri-low,
+.department-task-grid .task-pri-low {
+    background-color: #64748b !important;
+    color: #ffffff !important;
+    border-color: #64748b !important;
+}
+
+/* Middle Section: Title + Deadline */
+.department-task-item-middle {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 8px 0;
+}
+
+/* Task Title: Bold, Readable, Truncated at 2 lines */
+.department-task-item-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #ffffff;
+}
+
+.department-task-item-title a {
+    color: #ffffff;
+    text-decoration: none;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+    transition: color 0.15s ease;
+}
+
+.department-task-item-title a:hover {
+    color: #93c5fd;
+    text-decoration: underline;
+}
+
+.department-task-item-title span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+}
+
+/* Deadline: Calendar Icon, Muted Label, Clear Formatted Date */
+.department-task-item-deadline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+    line-height: 1.25;
+}
+
+.department-task-item-deadline i {
+    color: #8ca0ba;
+    font-size: 0.85rem;
+}
+
+.department-task-item-deadline .deadline-label {
+    color: #8ca0ba;
+    font-weight: 500;
+}
+
+.department-task-item-deadline .deadline-date {
+    color: #f1f5f9;
+    font-weight: 600;
+}
+
+/* Bottom Row: Status Badge (Left) | Action Buttons (Right) */
+.department-task-item-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #23374d;
+}
+
+/* --- 3. Task Status Badges --- */
+/* Status Fallback (defined before specific statuses) */
+.department-task-grid .task-badge-status {
+    background-color: #64748b !important;
+    color: #ffffff !important;
+    border-color: #64748b !important;
+}
+
+/* Assigned — Blue (#0284c7) */
+.department-task-grid .task-badge.task-stat-assigned,
+.department-task-grid .task-stat-assigned {
+    background-color: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+}
+
+/* Completed — Green (#16a34a) */
+.department-task-grid .task-badge.task-stat-completed,
+.department-task-grid .task-stat-completed {
+    background-color: #16a34a !important;
+    color: #ffffff !important;
+    border-color: #16a34a !important;
+}
+
+/* Cancelled — Red (#dc2626) */
+.department-task-grid .task-badge.task-stat-cancelled,
+.department-task-grid .task-stat-cancelled {
+    background-color: #dc2626 !important;
+    color: #ffffff !important;
+    border-color: #dc2626 !important;
+}
+
+/* In Progress — Cyan (#06b6d4) with dark text */
+.department-task-grid .task-badge.task-stat-in-progress,
+.department-task-grid .task-badge.task-stat-in_progress,
+.department-task-grid .task-stat-in-progress,
+.department-task-grid .task-stat-in_progress {
+    background-color: #06b6d4 !important;
+    color: #082f49 !important;
+    border-color: #06b6d4 !important;
+    font-weight: 700 !important;
+}
+
+/* Under Review — Amber (#d97706) */
+.department-task-grid .task-badge.task-stat-under-review,
+.department-task-grid .task-badge.task-stat-under_review,
+.department-task-grid .task-stat-under-review,
+.department-task-grid .task-stat-under_review {
+    background-color: #d97706 !important;
+    color: #ffffff !important;
+    border-color: #d97706 !important;
+}
+
+/* Draft / Pending fallback */
+.department-task-grid .task-badge.task-stat-draft,
+.department-task-grid .task-stat-draft,
+.department-task-grid .task-badge.task-stat-pending,
+.department-task-grid .task-stat-pending {
+    background-color: #64748b !important;
+    color: #ffffff !important;
+    border-color: #64748b !important;
+}
+
+/* Action Buttons (View, Edit, Delete) */
+.department-task-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.department-task-item-actions .task-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    border: 1px solid #30425a;
+    background: #1a2e47;
+    color: #cbd5e1;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+}
+
+.department-task-item-actions .task-action-btn:hover {
+    background: #243c5d;
+    color: #ffffff;
+    border-color: #476389;
+}
+
+.department-task-item-actions .task-action-edit:hover {
+    background: rgba(59, 130, 246, 0.2);
+    color: #60a5fa;
+    border-color: rgba(59, 130, 246, 0.5);
+}
+
+.department-task-item-actions .task-action-delete {
+    background: #1a2e47;
+}
+
+.department-task-item-actions .task-action-delete:hover {
+    background: rgba(239, 68, 68, 0.2);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.5);
+}
+
+/* Empty task state */
+.department-task-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 60px 20px;
+    border-radius: 14px;
+    background: #122235;
+    color: #ffffff;
+    border: 1px solid #30425a;
+}
+
+/* Tablet: 2 cards per row */
+@media (max-width: 1024px) {
+    .department-task-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .department-task-grid .department-task-item {
+        height: auto;
+        min-height: 215px;
+    }
+}
+
+/* Mobile: 1 card per row */
+@media (max-width: 650px) {
+    .department-task-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .department-task-grid .department-task-item {
+        height: auto;
+        min-height: 200px;
+        padding: 16px;
+    }
+}
+

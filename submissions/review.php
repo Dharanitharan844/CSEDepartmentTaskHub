@@ -450,12 +450,24 @@ require_once dirname(__DIR__) . '/includes/header.php';
                         </td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($submissions as $sub): 
-                        $subId = (int)$sub['id'];
-                        $isPending = ($sub['review_status'] === 'PENDING_REVIEW');
-                        $isHighlighted = ($highlightId === $subId);
-                    ?>
-                        <tr class="<?= $isHighlighted ? 'table-warning' : ($isPending ? 'table-light' : '') ?>" id="row-sub-<?= $subId ?>">
+                   <?php foreach ($submissions as $sub):
+    $subId = (int)$sub['id'];
+    $isPending = ($sub['review_status'] === 'PENDING_REVIEW');
+    $isHighlighted = ($highlightId === $subId);
+
+    $priority = strtolower(trim((string) ($sub['task_priority'] ?? 'medium')));
+
+    if (strpos($priority, 'urgent') !== false) {
+        $priorityClass = 'urgent';
+    } elseif (strpos($priority, 'high') !== false) {
+        $priorityClass = 'high';
+    } elseif (strpos($priority, 'low') !== false) {
+        $priorityClass = 'low';
+    } else {
+        $priorityClass = 'medium';
+    }
+?>
+    <tr class="priority-row-<?= $priorityClass ?>" id="row-sub-<?= $subId ?>">
                             <td>
                                 <div class="d-flex flex-column">
                                     <div class="d-flex align-items-center gap-1 mb-1">

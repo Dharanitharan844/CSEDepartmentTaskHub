@@ -219,7 +219,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
 </div>
 
 <!-- Search & Filters -->
-<div class="card shadow-sm border mb-4 rounded-3 overflow-hidden">
+<div class="tasks-filter-card card shadow-sm mb-4">
     <div class="card-body p-3">
         <form action="<?= base_url('tasks/index.php') ?>" method="GET" class="row g-2 align-items-center">
             <div class="col-md-6 col-lg-3">
@@ -266,109 +266,192 @@ require_once dirname(__DIR__) . '/includes/header.php';
     </div>
 </div>
 
-<!-- Tasks Table -->
-<div class="card shadow-sm border rounded-4 overflow-hidden department-tasks-card">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 department-tasks-table">
-                <thead class="text-uppercase small department-tasks-thead" style="font-size: 0.72rem; letter-spacing: 0.05em;">
-                    <tr>
-                        <th style="width: 45px;" class="text-center">#</th>
-                        <th>Task Title &amp; Details</th>
-                        <th style="width: 140px;">Category</th>
-                        <th style="width: 105px;">Priority</th>
-                        <th style="width: 155px;">Target Deadline</th>
-                        <th style="width: 175px;">Assigned Faculty</th>
-                        <th style="width: 125px;">Status</th>
-                        <th style="width: 140px;" class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($tasks)): ?>
-                        <tr>
-                            <td colspan="8" class="text-center py-5 text-secondary">
-                                <i class="bi bi-folder-x fs-2 d-block mb-2 text-secondary opacity-75"></i>
-                                No department tasks found matching your criteria.
-                            </td>
-                        </tr>
-                    <?php else: ?>
-                        <?php 
-                        foreach ($tasks as $idx => $t): 
-                            $canViewTask = $isHodOrAdmin || !empty($t['current_user_assignment_id']);
-                        ?>
-                        <tr>
-                            <td class="text-center text-secondary small fw-medium"><?= $idx + 1 ?></td>
-                            <td>
-                                <?php if ($canViewTask): ?>
-                                    <a href="<?= base_url('tasks/view.php?id=' . $t['task_id']) ?>" class="fw-semibold text-white text-decoration-none task-title-link">
-                                        <?= e($t['title']) ?>
-                                    </a>
-                                <?php else: ?>
-                                    <div class="fw-semibold text-white"><?= e($t['title']) ?></div>
-                                <?php endif; ?>
-                                <?php if (!empty($t['description'])): ?>
-                                    <div class="text-secondary small text-truncate mt-1" style="max-width: 380px;">
-                                        <?= e($t['description']) ?>
-                                    </div>
-                                <?php endif; ?>
-                            </td>
-                            <td>
-                                <span class="badge category-badge small"><?= e($t['category']) ?></span>
-                            </td>
-                            <td><?= priority_badge($t['priority']) ?></td>
-                            <td class="small">
-                                <div class="fw-semibold text-white"><?= e(format_date($t['due_date'])) ?></div>
-                                <span class="text-secondary" style="font-size: 0.75rem;"><?= e(time_ago($t['due_date'])) ?></span>
-                            </td>
-                            <td class="small">
-                                <?php if ((int)$t['assigned_count'] === 0): ?>
-                                    <span class="text-secondary fst-italic">None</span>
-                                <?php else: ?>
-                                    <span class="badge faculty-assigned-badge" title="<?= e($t['assigned_faculty_names'] ?? '') ?>">
-                                        <i class="bi bi-people-fill me-1"></i><?= $t['assigned_count'] ?> assigned
-                                    </span>
-                                <?php endif; ?>
-                            </td>
-                            <td><?= status_badge($t['status']) ?></td>
-                            <td class="text-end">
-                                <div class="d-flex align-items-center justify-content-end gap-1">
-                                    <?php if ($canViewTask): ?>
-                                        <a href="<?= base_url('tasks/view.php?id=' . $t['task_id']) ?>" class="btn btn-sm btn-outline-secondary btn-action-view py-1 px-2" style="font-size: 0.78rem;" title="View Task Details">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                    <?php endif; ?>
-                                    <?php if ($isHodOrAdmin): ?>
-                                        <a href="<?= base_url('tasks/edit.php?id=' . $t['task_id']) ?>" class="btn btn-sm btn-outline-primary btn-action-edit py-1 px-2" style="font-size: 0.78rem;" title="Edit Task">
-                                            <i class="bi bi-pencil"></i>
-                                        </a>
-                                    <?php endif; ?>
-                                    <?php if ($isHodOrAdmin && strtolower((string)$t['status']) === 'cancelled'): ?>
-                                        <form method="POST" action="<?= base_url('tasks/index.php') ?>" class="d-inline"
-                                              onsubmit="return confirm('Permanently delete this cancelled task and its related task records? This action cannot be undone.');">
-                                            <?= csrf_field() ?>
-                                            <input type="hidden" name="action" value="delete_cancelled_task">
-                                            <input type="hidden" name="task_id" value="<?= (int)$t['task_id'] ?>">
-                                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2"
-                                                    style="font-size: 0.78rem;" title="Permanently Delete Cancelled Task"
-                                                    aria-label="Delete cancelled task">
-                                                <i class="bi bi-trash"></i>
-                                            </button>
-                                        </form>
-                                    <?php endif; ?>
-                                    <?php if (!empty($t['current_user_assignment_id']) && $t['status'] !== 'cancelled'): ?>
-                                        <a href="<?= base_url('submissions/submit.php?assignment_id=' . $t['current_user_assignment_id']) ?>" class="btn btn-sm btn-primary py-1 px-2" style="font-size: 0.78rem;" title="Submit Work">
-                                            <i class="bi bi-file-earmark-arrow-up"></i>
-                                        </a>
-                                    <?php endif; ?>
-                                </div>
-                            </td>
-                        </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
 
+<!-- Scoped Task Badge Styles for Directory -->
+<style>
+/* Base Badge */
+.department-task-grid .task-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 9px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.25;
+    border-radius: 6px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    border: 1px solid transparent !important;
+}
+
+/* Category Badges */
+.department-task-grid .task-badge-category { background-color: #475569 !important; color: #ffffff !important; border-color: #475569 !important; }
+.department-task-grid .task-badge.task-cat-curriculum, .department-task-grid .task-cat-curriculum { background-color: #7c3aed !important; color: #ffffff !important; border-color: #7c3aed !important; }
+.department-task-grid .task-badge.task-cat-examination, .department-task-grid .task-cat-examination { background-color: #2563eb !important; color: #ffffff !important; border-color: #2563eb !important; }
+.department-task-grid .task-badge.task-cat-accreditation, .department-task-grid .task-cat-accreditation { background-color: #059669 !important; color: #ffffff !important; border-color: #059669 !important; }
+.department-task-grid .task-badge.task-cat-infrastructure, .department-task-grid .task-cat-infrastructure { background-color: #0891b2 !important; color: #ffffff !important; border-color: #0891b2 !important; }
+.department-task-grid .task-badge.task-cat-student-affairs, .department-task-grid .task-badge.task-cat-student_affairs, .department-task-grid .task-cat-student-affairs { background-color: #e11d48 !important; color: #ffffff !important; border-color: #e11d48 !important; }
+.department-task-grid .task-badge.task-cat-admissions, .department-task-grid .task-cat-admissions { background-color: #ea580c !important; color: #ffffff !important; border-color: #ea580c !important; }
+.department-task-grid .task-badge.task-cat-general, .department-task-grid .task-cat-general { background-color: #475569 !important; color: #ffffff !important; border-color: #475569 !important; }
+
+/* Priority Badges */
+.department-task-grid .task-badge-priority { background-color: #64748b !important; color: #ffffff !important; border-color: #64748b !important; }
+.department-task-grid .task-badge.task-pri-urgent, .department-task-grid .task-pri-urgent { background-color: #dc2626 !important; color: #ffffff !important; border-color: #dc2626 !important; }
+.department-task-grid .task-badge.task-pri-high, .department-task-grid .task-pri-high { background-color: #f97316 !important; color: #ffffff !important; border-color: #f97316 !important; }
+.department-task-grid .task-badge.task-pri-medium, .department-task-grid .task-pri-medium { background-color: #facc15 !important; color: #0f172a !important; border-color: #facc15 !important; font-weight: 700 !important; }
+.department-task-grid .task-badge.task-pri-low, .department-task-grid .task-pri-low { background-color: #64748b !important; color: #ffffff !important; border-color: #64748b !important; }
+
+/* Task Status Badges */
+.department-task-grid .task-badge-status { background-color: #64748b !important; color: #ffffff !important; border-color: #64748b !important; }
+.department-task-grid .task-badge.task-stat-assigned, .department-task-grid .task-stat-assigned { background-color: #0284c7 !important; color: #ffffff !important; border-color: #0284c7 !important; }
+.department-task-grid .task-badge.task-stat-completed, .department-task-grid .task-stat-completed { background-color: #16a34a !important; color: #ffffff !important; border-color: #16a34a !important; }
+.department-task-grid .task-badge.task-stat-cancelled, .department-task-grid .task-stat-cancelled { background-color: #dc2626 !important; color: #ffffff !important; border-color: #dc2626 !important; }
+.department-task-grid .task-badge.task-stat-in-progress, .department-task-grid .task-badge.task-stat-in_progress, .department-task-grid .task-stat-in-progress, .department-task-grid .task-stat-in_progress { background-color: #06b6d4 !important; color: #082f49 !important; border-color: #06b6d4 !important; font-weight: 700 !important; }
+.department-task-grid .task-badge.task-stat-under-review, .department-task-grid .task-badge.task-stat-under_review, .department-task-grid .task-stat-under-review, .department-task-grid .task-stat-under_review { background-color: #d97706 !important; color: #ffffff !important; border-color: #d97706 !important; }
+.department-task-grid .task-badge.task-stat-draft, .department-task-grid .task-stat-draft, .department-task-grid .task-badge.task-stat-pending, .department-task-grid .task-stat-pending { background-color: #64748b !important; color: #ffffff !important; border-color: #64748b !important; }
+</style>
+
+<!-- Modern Department Task Cards -->
+<div class="department-task-grid">
+
+    <?php if (empty($tasks)): ?>
+
+        <div class="department-task-empty">
+            <i class="bi bi-folder-x fs-1"></i>
+            <h5 class="mt-3">No Department Tasks Found</h5>
+            <p class="text-secondary mb-0">
+                Try changing your search or filters.
+            </p>
+        </div>
+
+    <?php else: ?>
+
+        <?php foreach ($tasks as $idx => $t): ?>
+            <?php
+                $canViewTask = $isHodOrAdmin || !empty($t['current_user_assignment_id']);
+
+                $rawCategory = trim((string) ($t['category'] ?? 'General'));
+                $catSlug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', '-', $rawCategory));
+
+                $priority = strtolower(trim((string) ($t['priority'] ?? 'medium')));
+                $priorityClass = in_array($priority, ['urgent', 'high', 'medium', 'low'], true) ? $priority : 'medium';
+
+                $status = strtolower(trim((string) ($t['status'] ?? 'assigned')));
+                $statusLabels = [
+                    'assigned'     => 'Assigned',
+                    'in_progress'  => 'In Progress',
+                    'under_review' => 'Under Review',
+                    'completed'    => 'Completed',
+                    'cancelled'    => 'Cancelled'
+                ];
+                $statusLabel = $statusLabels[$status] ?? ucwords(str_replace('_', ' ', $status));
+                $statusSlug = str_replace('_', '-', $status);
+            ?>
+
+            <article class="department-task-item">
+
+                <!-- Top Row: Category Badge (Left) | Priority Badge (Right) -->
+                <div class="department-task-item-top">
+                    <span class="task-badge task-badge-category task-cat-<?= e($catSlug) ?>">
+                        <?= e($rawCategory) ?>
+                    </span>
+
+                    <span class="task-badge task-badge-priority task-pri-<?= e($priorityClass) ?>">
+                        <?= e(ucfirst($priorityClass)) ?>
+                    </span>
+                </div>
+
+                <!-- Middle Section: Task Title + Deadline -->
+                <div class="department-task-item-middle">
+                    <h3 class="department-task-item-title">
+                        <?php if ($canViewTask): ?>
+                            <a href="<?= base_url('tasks/view.php?id=' . (int)$t['task_id']) ?>" title="<?= e($t['title']) ?>">
+                                <?= e($t['title']) ?>
+                            </a>
+                        <?php else: ?>
+                            <span title="<?= e($t['title']) ?>">
+                                <?= e($t['title']) ?>
+                            </span>
+                        <?php endif; ?>
+                    </h3>
+
+                    <div class="department-task-item-deadline">
+                        <i class="bi bi-calendar3"></i>
+                        <span class="deadline-label">Deadline:</span>
+                        <span class="deadline-date">
+                            <?= !empty($t['due_date']) ? e(format_date($t['due_date'])) : 'No deadline' ?>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Bottom Row: Task Status (Left) | Action Buttons (Right) -->
+                <div class="department-task-item-bottom">
+                    <span class="task-badge task-badge-status task-stat-<?= e($statusSlug) ?>">
+                        <?= e($statusLabel) ?>
+                    </span>
+
+                    <div class="department-task-item-actions">
+                        <!-- View -->
+                        <?php if ($canViewTask): ?>
+                            <a
+                                href="<?= base_url('tasks/view.php?id=' . (int)$t['task_id']) ?>"
+                                class="task-action-btn task-action-view"
+                                title="View Task"
+                                aria-label="View Task"
+                            >
+                                <i class="bi bi-eye"></i>
+                            </a>
+                        <?php endif; ?>
+
+                        <!-- Edit -->
+                        <?php if ($isHodOrAdmin): ?>
+                            <a
+                                href="<?= base_url('tasks/edit.php?id=' . (int)$t['task_id']) ?>"
+                                class="task-action-btn task-action-edit"
+                                title="Edit Task"
+                                aria-label="Edit Task"
+                            >
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                        <?php endif; ?>
+
+                        <!-- Delete Cancelled Task -->
+                        <?php if ($isHodOrAdmin && $status === 'cancelled'): ?>
+                            <form
+                                method="POST"
+                                action="<?= base_url('tasks/index.php') ?>"
+                                class="d-inline"
+                                onsubmit="return confirm('Permanently delete this cancelled task and its related task records? This action cannot be undone.');"
+                            >
+                                <?= csrf_field() ?>
+                                <input
+                                    type="hidden"
+                                    name="action"
+                                    value="delete_cancelled_task"
+                                >
+                                <input
+                                    type="hidden"
+                                    name="task_id"
+                                    value="<?= (int)$t['task_id'] ?>"
+                                >
+                                <button
+                                    type="submit"
+                                    class="task-action-btn task-action-delete"
+                                    title="Delete Cancelled Task"
+                                    aria-label="Delete Cancelled Task"
+                                >
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+            </article>
+
+        <?php endforeach; ?>
+
+    <?php endif; ?>
+
+</div>
 <?php require_once dirname(__DIR__) . '/includes/footer.php'; ?>
