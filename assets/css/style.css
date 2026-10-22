@@ -1,4 +1,3 @@
-
 /* ==========================================
    CSE TASKHUB - PREMIUM LOGIN PAGE
    SMART FACULTY INSPIRED DESIGN
@@ -2025,6 +2024,7 @@ input[name="review_decision"]:checked {
     }
 }
 
+<<<<<<< HEAD
 /* Faculty Add/Edit Modal UI Fix */
 .modal-content {
     background-color: #111c2e !important;
@@ -2092,3 +2092,70 @@ input[name="review_decision"]:checked {
         padding: 16px;
     }
 }
+=======
+/* ==========================================
+   TASKHUB - FIX WHITE HOVER BACKGROUND
+   Dark Navy + Purple Theme
+   CSS ONLY - NO FUNCTIONAL CHANGES
+========================================== */
+
+/* Keep table rows dark when hovering */
+main .table tbody tr:hover > td,
+main .table tbody tr:hover > th {
+    background-color: #253451 !important;
+    color: #ffffff !important;
+    --bs-table-bg-state: #253451;
+    --bs-table-color-state: #ffffff;
+}
+
+/* Fix white hover on list items */
+main .list-group-item:hover {
+    background-color: #20334e !important;
+    color: #ffffff !important;
+}
+
+/* Fix white hover on cards */
+main .card-hoverable:hover,
+main .card:hover {
+    background-color: #122235;
+    color: #f4f0ff;
+}
+
+/* Keep card headings dark on hover */
+main .card:hover > .card-header {
+    background-color: #192941 !important;
+    color: #ffffff !important;
+}
+
+/* Fix white hover on links and navigation items */
+main a:not(.btn):hover {
+    color: #c4b5fd !important;
+}
+
+/* Keep buttons readable on hover */
+main .btn-outline-primary:hover,
+main .btn-outline-secondary:hover,
+main .btn-outline-info:hover,
+main .btn-outline-dark:hover {
+    color: #ffffff !important;
+}
+
+/* Fix white hover on dropdown menu items */
+.dropdown-menu .dropdown-item:hover,
+.dropdown-menu .dropdown-item:focus {
+    background-color: #293550 !important;
+    color: #ffffff !important;
+}
+
+/* Preserve dark backgrounds for Bootstrap table hover */
+main .table {
+    --bs-table-hover-bg: #253451;
+    --bs-table-hover-color: #ffffff;
+}
+
+/* Smooth hover transition */
+main .table tbody td,
+main .list-group-item {
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+>>>>>>> d45a85b0036d84bbbdb0b168f9be202197e26fb7
