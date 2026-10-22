@@ -199,12 +199,12 @@ require_once dirname(__DIR__) . '/includes/header.php';
 </div>
 
 <!-- Search & Filters -->
-<div class="card shadow-sm border-0 mb-4">
+<div class="card shadow-sm border mb-4 rounded-3 overflow-hidden">
     <div class="card-body p-3">
         <form action="<?= base_url('tasks/index.php') ?>" method="GET" class="row g-2 align-items-center">
             <div class="col-md-6 col-lg-3">
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                    <span class="input-group-text border-end-0"><i class="bi bi-search text-secondary"></i></span>
                     <input type="text" name="q" class="form-control border-start-0" placeholder="Search tasks by title, keyword, or category..." value="<?= e($searchQuery) ?>">
                 </div>
             </div>
@@ -239,7 +239,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
             <div class="col-md-6 col-lg-2 d-flex gap-1">
                 <button type="submit" class="btn btn-sm btn-dark w-100">Filter</button>
                 <?php if ($searchQuery !== '' || $categoryFilter !== '' || $statusFilter !== '' || $responsibilityFilter > 0): ?>
-                    <a href="<?= base_url('tasks/index.php') ?>" class="btn btn-sm btn-light border"><i class="bi bi-x"></i></a>
+                    <a href="<?= base_url('tasks/index.php') ?>" class="btn btn-sm btn-outline-secondary" title="Clear Filters"><i class="bi bi-x-lg"></i></a>
                 <?php endif; ?>
             </div>
         </form>
@@ -247,27 +247,27 @@ require_once dirname(__DIR__) . '/includes/header.php';
 </div>
 
 <!-- Tasks Table -->
-<div class="card shadow-sm border-0">
+<div class="card shadow-sm border rounded-4 overflow-hidden department-tasks-card">
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light text-uppercase small" style="font-size: 0.72rem; letter-spacing: 0.05em;">
+            <table class="table table-hover align-middle mb-0 department-tasks-table">
+                <thead class="text-uppercase small department-tasks-thead" style="font-size: 0.72rem; letter-spacing: 0.05em;">
                     <tr>
-                        <th style="width: 40px;" class="text-center">#</th>
+                        <th style="width: 45px;" class="text-center">#</th>
                         <th>Task Title &amp; Details</th>
                         <th style="width: 140px;">Category</th>
-                        <th style="width: 100px;">Priority</th>
-                        <th style="width: 150px;">Target Deadline</th>
-                        <th style="width: 180px;">Assigned Faculty</th>
-                        <th style="width: 120px;">Status</th>
+                        <th style="width: 105px;">Priority</th>
+                        <th style="width: 155px;">Target Deadline</th>
+                        <th style="width: 175px;">Assigned Faculty</th>
+                        <th style="width: 125px;">Status</th>
                         <th style="width: 140px;" class="text-end">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($tasks)): ?>
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">
-                                <i class="bi bi-folder-x fs-2 d-block mb-2"></i>
+                            <td colspan="8" class="text-center py-5 text-secondary">
+                                <i class="bi bi-folder-x fs-2 d-block mb-2 text-secondary opacity-75"></i>
                                 No department tasks found matching your criteria.
                             </td>
                         </tr>
@@ -278,34 +278,34 @@ require_once dirname(__DIR__) . '/includes/header.php';
                             $canViewTask = $isHodOrAdmin || !empty($t['current_user_assignment_id']);
                         ?>
                         <tr>
-                            <td class="text-center text-muted small"><?= $idx + 1 ?></td>
+                            <td class="text-center text-secondary small fw-medium"><?= $idx + 1 ?></td>
                             <td>
                                 <?php if ($canViewTask): ?>
-                                    <a href="<?= base_url('tasks/view.php?id=' . $t['task_id']) ?>" class="fw-bold text-dark text-decoration-none">
+                                    <a href="<?= base_url('tasks/view.php?id=' . $t['task_id']) ?>" class="fw-semibold text-white text-decoration-none task-title-link">
                                         <?= e($t['title']) ?>
                                     </a>
                                 <?php else: ?>
-                                    <div class="fw-bold text-dark"><?= e($t['title']) ?></div>
+                                    <div class="fw-semibold text-white"><?= e($t['title']) ?></div>
                                 <?php endif; ?>
                                 <?php if (!empty($t['description'])): ?>
-                                    <div class="text-muted small text-truncate" style="max-width: 380px;">
+                                    <div class="text-secondary small text-truncate mt-1" style="max-width: 380px;">
                                         <?= e($t['description']) ?>
                                     </div>
                                 <?php endif; ?>
                             </td>
                             <td>
-                                <span class="badge bg-light text-dark border small"><?= e($t['category']) ?></span>
+                                <span class="badge category-badge small"><?= e($t['category']) ?></span>
                             </td>
                             <td><?= priority_badge($t['priority']) ?></td>
                             <td class="small">
-                                <div class="fw-semibold text-dark"><?= e(format_date($t['due_date'])) ?></div>
-                                <span class="text-muted" style="font-size: 0.75rem;"><?= e(time_ago($t['due_date'])) ?></span>
+                                <div class="fw-semibold text-white"><?= e(format_date($t['due_date'])) ?></div>
+                                <span class="text-secondary" style="font-size: 0.75rem;"><?= e(time_ago($t['due_date'])) ?></span>
                             </td>
                             <td class="small">
                                 <?php if ((int)$t['assigned_count'] === 0): ?>
-                                    <span class="text-muted fst-italic">None</span>
+                                    <span class="text-secondary fst-italic">None</span>
                                 <?php else: ?>
-                                    <span class="badge bg-secondary-subtle text-secondary-emphasis" title="<?= e($t['assigned_faculty_names'] ?? '') ?>">
+                                    <span class="badge faculty-assigned-badge" title="<?= e($t['assigned_faculty_names'] ?? '') ?>">
                                         <i class="bi bi-people-fill me-1"></i><?= $t['assigned_count'] ?> assigned
                                     </span>
                                 <?php endif; ?>
@@ -314,12 +314,12 @@ require_once dirname(__DIR__) . '/includes/header.php';
                             <td class="text-end">
                                 <div class="d-flex align-items-center justify-content-end gap-1">
                                     <?php if ($canViewTask): ?>
-                                        <a href="<?= base_url('tasks/view.php?id=' . $t['task_id']) ?>" class="btn btn-sm btn-outline-secondary py-1 px-2" style="font-size: 0.78rem;" title="View Task Details">
+                                        <a href="<?= base_url('tasks/view.php?id=' . $t['task_id']) ?>" class="btn btn-sm btn-outline-secondary btn-action-view py-1 px-2" style="font-size: 0.78rem;" title="View Task Details">
                                             <i class="bi bi-eye"></i>
                                         </a>
                                     <?php endif; ?>
                                     <?php if ($isHodOrAdmin): ?>
-                                        <a href="<?= base_url('tasks/edit.php?id=' . $t['task_id']) ?>" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 0.78rem;" title="Edit Task">
+                                        <a href="<?= base_url('tasks/edit.php?id=' . $t['task_id']) ?>" class="btn btn-sm btn-outline-primary btn-action-edit py-1 px-2" style="font-size: 0.78rem;" title="Edit Task">
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                     <?php endif; ?>

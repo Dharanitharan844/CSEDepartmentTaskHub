@@ -321,7 +321,7 @@ body:has(.brand-icon):has(form[action^="login.php"])
 
 /* ==========================================
    SMART FACULTY - TASK TABLE DARK THEME
-   CSS ONLY - NO FUNCTIONAL CHANGES
+   DASHBOARD CARD VISUAL ALIGNMENT
 ========================================== */
 
 /* Search and filter cards */
@@ -333,53 +333,73 @@ main .bg-light {
     border-color: #30425a !important;
 }
 
-/* Table containers */
+/* Department Tasks Card container matching dashboard summary cards */
+.department-tasks-card {
+    background-color: #122235 !important;
+    border: 1px solid #30425a !important;
+    border-radius: 14px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22) !important;
+    overflow: hidden;
+}
+
+/* Table container & responsive scrolling */
 main .table-responsive {
     background-color: #122235;
     border-radius: 0 0 14px 14px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
-/* Bootstrap dark table variables */
-main .table {
+/* Bootstrap dark table variables & department table surface */
+main .table,
+.department-tasks-table {
     --bs-table-bg: #122235;
     --bs-table-color: #f4f0ff;
-    --bs-table-border-color: #30425a;
-    --bs-table-striped-bg: #192b42;
+    --bs-table-border-color: #20334a;
+    --bs-table-striped-bg: #152438;
     --bs-table-striped-color: #ffffff;
-    --bs-table-hover-bg: #203450;
+    --bs-table-hover-bg: #1e324d;
     --bs-table-hover-color: #ffffff;
 
     background-color: #122235 !important;
     color: #f4f0ff !important;
     margin-bottom: 0;
+    border-collapse: separate;
+    border-spacing: 0;
 }
 
-/* Table headings */
-main .table thead th {
-    background-color: #2b254d !important;
-    color: #e6dcff !important;
-    border-bottom: 1px solid #51436d !important;
-    padding: 15px 12px;
+/* Table headings - Elevated dark blue surface matching dashboard cards */
+main .table thead th,
+.department-tasks-thead th {
+    background-color: #182a42 !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid #30425a !important;
+    border-top: none !important;
+    padding: 14px 16px;
     font-weight: 600;
+    font-size: 0.73rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
 }
 
-/* Table rows */
+/* Table rows & cell padding */
 main .table tbody td {
     background-color: #122235 !important;
     color: #edf0fc !important;
-    border-bottom: 1px solid #30425a !important;
-    padding: 15px 12px;
+    border-bottom: 1px solid #20334a !important;
+    padding: 14px 16px;
     vertical-align: middle;
 }
 
 /* Alternating row tone */
 main .table tbody tr:nth-child(even) td {
-    background-color: #17273d !important;
+    background-color: #152438 !important;
 }
 
-/* Row hover */
+/* Row hover - Deep blue accent hover */
 main .table tbody tr:hover td {
-    background-color: #253451 !important;
+    background-color: #1e324d !important;
+    color: #ffffff !important;
 }
 
 /* Task titles and descriptions */
@@ -389,10 +409,19 @@ main .table tbody td .fw-bold {
     color: #ffffff !important;
 }
 
+main .table tbody td .task-title-link {
+    color: #ffffff !important;
+    transition: color 0.15s ease;
+}
+
+main .table tbody td .task-title-link:hover {
+    color: #c4b5fd !important;
+}
+
 main .table tbody td .text-muted,
 main .table tbody td .text-secondary,
 main .table tbody td small {
-    color: #b7c4da !important;
+    color: #9fb0cb !important;
 }
 
 /* Search boxes */
@@ -438,33 +467,73 @@ main .btn-primary:hover {
     color: #101629 !important;
 }
 
-/* Secondary outline actions */
-main .btn-outline-secondary {
-    background-color: transparent;
-    color: #d2c4fc;
-    border-color: #766895;
+/* Secondary outline actions - Restrained purple accent */
+main .btn-outline-secondary,
+.btn-action-view {
+    background-color: rgba(196, 181, 253, 0.08) !important;
+    color: #c4b5fd !important;
+    border: 1px solid rgba(196, 181, 253, 0.3) !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-main .btn-outline-secondary:hover {
-    background-color: #342a55;
-    color: #ffffff;
+main .btn-outline-secondary:hover,
+.btn-action-view:hover {
+    background-color: #332650 !important;
+    color: #ffffff !important;
+    border-color: #c4b5fd !important;
 }
 
-/* Task category labels */
+/* Primary outline actions - Restrained cyan accent */
+.btn-action-edit,
+main .table .btn-outline-primary {
+    background-color: rgba(103, 232, 249, 0.08) !important;
+    color: #67e8f9 !important;
+    border: 1px solid rgba(103, 232, 249, 0.3) !important;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-action-edit:hover,
+main .table .btn-outline-primary:hover {
+    background-color: #193b49 !important;
+    color: #ffffff !important;
+    border-color: #67e8f9 !important;
+}
+
+/* Task category labels - Restrained purple accent */
+.category-badge,
+.task-category-badge,
 main .table .badge.bg-secondary,
 main .table .badge.bg-light {
-    background-color: #33415a !important;
-    color: #e7dcff !important;
+    background-color: #272147 !important;
+    color: #c4b5fd !important;
+    border: 1px solid rgba(196, 181, 253, 0.25) !important;
+    font-weight: 500;
+    font-size: 0.75rem;
+    padding: 5px 10px;
+    border-radius: 6px;
 }
 
-/* Preserve status colours:
-   success = green
-   warning = amber
-   danger = red
-   info = cyan
-*/
+/* Assigned faculty badge - Restrained cyan accent */
+.faculty-assigned-badge,
+.task-assigned-badge,
+main .table .badge.faculty-assigned-badge {
+    background-color: #193b49 !important;
+    color: #67e8f9 !important;
+    border: 1px solid rgba(103, 232, 249, 0.25) !important;
+    font-weight: 500;
+    font-size: 0.75rem;
+    padding: 5px 10px;
+    border-radius: 6px;
+}
 
 /* Scrollable tables on smaller screens */
+@media (max-width: 991px) {
+    main .department-tasks-table,
+    main .table {
+        min-width: 860px;
+    }
+}
+
 @media (max-width: 768px) {
     main .table {
         font-size: 13px;
