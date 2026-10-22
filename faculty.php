@@ -694,33 +694,27 @@ require_once __DIR__ . '/includes/header.php';
 ?>
 
 <!-- Header Banner -->
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-    <div>
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4 faculty-page-header">
+    <div class="flex-grow-1">
         <div class="d-inline-flex align-items-center gap-2 px-2 py-1 mb-2 rounded-pill bg-primary bg-opacity-10 text-primary small fw-semibold">
             <i class="bi bi-mortarboard-fill"></i>
-            <span>Department of Computer Science & Engineering</span>
+            <span>Department of Computer Science &amp; Engineering</span>
         </div>
-        <h1 class="h3 fw-bold mb-1 text-dark">Faculty Directory</h1>
-        <p class="text-secondary small mb-0">
+        <h1 class="h3 fw-bold mb-1 text-white">Faculty Directory</h1>
+        <p class="text-white-50 small mb-0">
             Comprehensive directory of academic faculty members, portfolio responsibilities, credentials, and workload allocations.
         </p>
     </div>
-    <div class="d-flex align-items-center gap-2">
-        <?php if (is_hod() || is_admin()): ?>
-            <button type="button" class="btn btn-success btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
-                <i class="bi bi-person-plus me-1"></i> Add Faculty
-            </button>
+    <?php if (is_hod() || is_admin()): ?>
+        <div class="d-flex flex-wrap align-items-center gap-2 ms-auto faculty-header-actions">
             <button type="button" class="btn btn-outline-warning btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#responsibilityModal">
                 <i class="bi bi-briefcase me-1"></i> Responsibilities
             </button>
-            <a href="<?= base_url('tasks/assign.php') ?>" class="btn btn-primary btn-sm shadow-sm">
-                <i class="bi bi-clipboard2-plus me-1"></i> Assign Department Task
-            </a>
-        <?php endif; ?>
-        <a href="<?= base_url('faculty.php') ?>" class="btn btn-outline-secondary btn-sm shadow-sm" title="Reset all views">
-            <i class="bi bi-arrow-clockwise me-1"></i> Refresh
-        </a>
-    </div>
+            <button type="button" class="btn btn-success btn-sm shadow-sm" data-bs-toggle="modal" data-bs-target="#addFacultyModal">
+                <i class="bi bi-person-plus me-1"></i> Add Faculty
+            </button>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- ADD FACULTY MODAL (HOD/Admin only) -->
@@ -986,10 +980,10 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </form>
 
-        <!-- Active Filter Tags -->
+        <!-- Active Filter Tags and Refresh -->
         <?php if ($searchQuery !== '' || $deptFilter !== '' || $desigFilter !== '' || $statusFilter !== '' || $respFilter !== ''): ?>
-            <div class="d-flex flex-wrap align-items-center gap-1 mt-2 pt-2 border-top">
-                <span class="text-muted small me-1">Active filters:</span>
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top faculty-active-filters">
+                <span class="text-white-50 small me-1">Active filters:</span>
                 <?php if ($searchQuery !== ''): ?>
                     <span class="badge bg-secondary-subtle text-secondary small">
                         Query: "<?= e($searchQuery) ?>"
@@ -1006,12 +1000,15 @@ require_once __DIR__ . '/includes/header.php';
                     </span>
                 <?php endif; ?>
                 <?php if ($statusFilter !== ''): ?>
-                    <span class="badge bg-secondary-subtle text-secondary small">
+                    <span class="badge bg-light text-dark border small fw-semibold">
                         Status: <?= ucfirst(e($statusFilter)) ?>
                     </span>
                 <?php endif; ?>
-                <a href="<?= base_url('faculty.php') ?>" class="text-danger small text-decoration-none ms-2">
+                <a href="<?= base_url('faculty.php') ?>" class="text-danger small text-decoration-none ms-1">
                     <i class="bi bi-x-circle me-1"></i>Clear all
+                </a>
+                <a href="<?= base_url('faculty.php') ?>" class="btn btn-outline-light btn-sm ms-auto" title="Refresh faculty directory and reset filters">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Refresh
                 </a>
             </div>
         <?php endif; ?>
