@@ -172,11 +172,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submission_id'])) {
 
 // 2. Fetch Metrics for Review Dashboard
 $stats = db_fetch_one("
-    SELECT 
-        COUNT(*) AS total_submissions,
-        COUNT(CASE WHEN review_status = 'PENDING_REVIEW' THEN 1 END) AS pending_count,
-        COUNT(CASE WHEN review_status = 'APPROVED' THEN 1 END) AS approved_count,
-        COUNT(CASE WHEN review_status = 'REVISION_REQUIRED' THEN 1 END) AS revision_count
+    SELECT
+        /* Total excludes submissions currently pending review or awaiting revisions. */
+        COUNT(CASE
+            WHEN review_status NOT IN ('PENDING_REVIEW', 'REVISION_REQUIRED')
+            THEN 1
+        END) AS total_submissions,
+        COUNT(CASE
+            WHEN review_status = 'PENDING_REVIEW'
+            THEN 1
+        END) AS pending_count,
+        COUNT(CASE
+            WHEN review_status = 'APPROVED'
+            THEN 1
+        END) AS approved_count,
+        COUNT(CASE
+            WHEN review_status = 'REVISION_REQUIRED'
+            THEN 1
+        END) AS revision_count
     FROM task_submissions
 ") ?: ['total_submissions' => 0, 'pending_count' => 0, 'approved_count' => 0, 'revision_count' => 0];
 

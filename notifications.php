@@ -114,21 +114,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('notifications.php');
     }
 
-    if ($action === 'delete' && $targetId > 0) {
-
-        $ok = delete_notification($targetId, $userId);
-
-        if ($isAjax) {
-            json_response([
-                'success' => $ok,
-                'unread_count' => get_unread_notification_count($userId)
-            ]);
-        }
-
-        set_flash('info', 'Notification removed.');
-        redirect('notifications.php');
-    }
-
     redirect('notifications.php');
 }
 
@@ -767,34 +752,6 @@ require_once __DIR__ . '/includes/header.php';
                                             </form>
 
                                         <?php endif; ?>
-
-                                        <!-- Delete Notification -->
-
-                                        <form action="<?= base_url('notifications.php') ?>"
-                                              method="POST"
-                                              class="d-inline"
-                                              onsubmit="return confirm('Remove this notification?');">
-
-                                            <?= csrf_field() ?>
-
-                                            <input type="hidden"
-                                                   name="action"
-                                                   value="delete">
-
-                                            <input type="hidden"
-                                                   name="notification_id"
-                                                   value="<?= $notificationId ?>">
-
-                                            <button type="submit"
-                                                    class="btn btn-sm btn-link text-danger p-0 px-1"
-                                                    style="font-size:0.75rem;"
-                                                    title="Delete">
-
-                                                <i class="bi bi-trash"></i>
-
-                                            </button>
-
-                                        </form>
 
                                     </div>
 

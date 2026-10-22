@@ -116,8 +116,8 @@ $sql = "
         t.due_date,
         t.created_at,
         u_creator.full_name AS created_by_name,
-        COUNT(ta.id) AS assigned_count,
-        GROUP_CONCAT(u_fac.full_name SEPARATOR ', ') AS assigned_faculty_names,
+        COUNT(DISTINCT ta.id) AS assigned_count,
+        GROUP_CONCAT(DISTINCT u_fac.full_name SEPARATOR ', ') AS assigned_faculty_names,
         MAX(CASE WHEN ta.assigned_to = :uid THEN ta.id ELSE NULL END) AS current_user_assignment_id
     FROM tasks t
     JOIN users u_creator ON t.created_by = u_creator.id
@@ -128,9 +128,19 @@ $sql = "
 
 $params = [':uid' => $userId];
 
-// HOD/Admin retain the cancelled-task record; faculty only see active tasks.
-if (!is_hod() && !is_admin()) {
+$isHodOrAdmin = is_hod() || is_admin();
+
+// Faculty must only see tasks assigned to their own account.
+// HOD/Admin can continue to see the department-wide task directory.
+if (!$isHodOrAdmin) {
     $sql .= " AND t.status <> 'cancelled'";
+    $sql .= " AND EXISTS (
+        SELECT 1
+        FROM task_assignments ta_own
+        WHERE ta_own.task_id = t.id
+          AND ta_own.assigned_to = :faculty_user_id
+    )";
+    $params[':faculty_user_id'] = $userId;
 }
 
 if ($searchQuery !== '') {
@@ -164,7 +174,17 @@ if ($responsibilityFilter > 0) {
     $params[':responsibility_id'] = $responsibilityFilter;
 }
 
-$sql .= " GROUP BY t.id ORDER BY t.created_at DESC";
+// Keep faculty task ordering consistent with the HOD dashboard:
+ // High priority first, then Medium, then Low. Newest tasks first within each priority.
+$sql .= " GROUP BY t.id
+          ORDER BY
+              CASE LOWER(COALESCE(t.priority, ''))
+                  WHEN 'high' THEN 1
+                  WHEN 'medium' THEN 2
+                  WHEN 'low' THEN 3
+                  ELSE 4
+              END ASC,
+              t.created_at DESC";
 
 $tasks = db_fetch_all($sql, $params);
 
@@ -273,7 +293,6 @@ require_once dirname(__DIR__) . '/includes/header.php';
                         </tr>
                     <?php else: ?>
                         <?php 
-                        $isHodOrAdmin = is_hod() || is_admin();
                         foreach ($tasks as $idx => $t): 
                             $canViewTask = $isHodOrAdmin || !empty($t['current_user_assignment_id']);
                         ?>

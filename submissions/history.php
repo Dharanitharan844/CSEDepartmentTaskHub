@@ -130,11 +130,11 @@ require_once dirname(__DIR__) . '/includes/header.php';
         <!-- Top Header & Action Buttons -->
         <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
             <div>
-                <h3 class="fw-bold mb-1 text-dark d-flex align-items-center gap-2">
+                <h3 class="fw-bold mb-1 text-white d-flex align-items-center gap-2">
                     <i class="bi bi-clock-history text-primary"></i>
                     Deliverable Trail &amp; Evaluation
                 </h3>
-                <p class="text-secondary small mb-0">
+                <p class="text-white-50 small mb-0">
                     Audit timeline of submissions, reflection remarks, evidence attachments, and HOD feedback.
                 </p>
             </div>
@@ -216,7 +216,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
         </div>
 
         <!-- Submissions History Section -->
-        <h5 class="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
+        <h5 class="fw-bold text-white mb-3 d-flex align-items-center gap-2">
             <i class="bi bi-journal-text text-primary"></i>
             Submission Attempts (<?= count($submissions) ?>)
         </h5>
@@ -273,7 +273,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
                             <?php if ($sub['submission_type'] === 'COMPLETED'): ?>
                                 <div class="mb-3">
                                     <label class="text-secondary small fw-bold text-uppercase" style="font-size: 0.72rem;">Deliverable Summary &amp; Outcomes</label>
-                                    <div class="p-3 bg-body-tertiary rounded border small text-dark">
+                                    <div class="p-3 rounded border small text-dark history-summary-box">
                                         <?= nl2br(e($sub['completion_description'] ?: 'No deliverable description provided.')) ?>
                                     </div>
                                 </div>
@@ -369,7 +369,7 @@ require_once dirname(__DIR__) . '/includes/header.php';
                                                 <i class="bi bi-check-circle-fill"></i>
                                                 Approved by <?= e($sub['reviewer_name'] ?: 'Head of Department') ?>
                                             </div>
-                                            <small class="text-muted" style="font-size: 0.75rem;">
+                                            <small class="history-reviewed-date" style="font-size: 0.75rem;">
                                                 Reviewed: <?= format_datetime($sub['reviewed_at']) ?>
                                             </small>
                                         </div>
@@ -381,8 +381,8 @@ require_once dirname(__DIR__) . '/includes/header.php';
                                     </div>
 
                                 <?php elseif ($sub['review_status'] === 'REVISION_REQUIRED'): ?>
-                                    <div class="p-3 bg-danger-subtle rounded border border-danger-subtle">
-                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                    <div class="p-3 bg-danger-subtle rounded border border-danger-subtle history-revision-box">
+                                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                                             <div class="d-flex align-items-center gap-2 text-danger fw-bold small">
                                                 <i class="bi bi-exclamation-triangle-fill"></i>
                                                 Correction Required &bull; Evaluated by <?= e($sub['reviewer_name'] ?: 'Head of Department') ?>
@@ -416,5 +416,44 @@ require_once dirname(__DIR__) . '/includes/header.php';
 
     </div>
 </div>
+
+
+<style>
+    /* Submission history contrast fixes for the dark TaskHub theme */
+    .history-summary-box {
+        background: #eaf0f8 !important;
+        color: #172033 !important;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
+
+    .history-revision-box {
+        color: #7f1d1d;
+        line-height: 1.5;
+    }
+
+    .history-revision-box .history-reviewed-date {
+        color: #842029 !important;
+        font-weight: 600;
+    }
+
+    .history-revision-box p {
+        color: #172033 !important;
+        line-height: 1.6;
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 575.98px) {
+        .history-revision-box .history-reviewed-date {
+            display: block;
+            width: 100%;
+        }
+
+        .history-revision-box .btn {
+            max-width: 100%;
+            white-space: normal;
+        }
+    }
+</style>
 
 <?php require_once dirname(__DIR__) . '/includes/footer.php'; ?>
