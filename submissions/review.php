@@ -173,24 +173,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submission_id'])) {
 // 2. Fetch Metrics for Review Dashboard
 $stats = db_fetch_one("
     SELECT
-        /* Total excludes submissions currently pending review or awaiting revisions. */
+        /* Count only the latest attempt for each assignment. */
         COUNT(CASE
-            WHEN review_status NOT IN ('PENDING_REVIEW', 'REVISION_REQUIRED')
+            WHEN latest.review_status NOT IN ('PENDING_REVIEW', 'REVISION_REQUIRED')
             THEN 1
         END) AS total_submissions,
         COUNT(CASE
-            WHEN review_status = 'PENDING_REVIEW'
+            WHEN latest.review_status = 'PENDING_REVIEW'
             THEN 1
         END) AS pending_count,
         COUNT(CASE
-            WHEN review_status = 'APPROVED'
+            WHEN latest.review_status = 'APPROVED'
             THEN 1
         END) AS approved_count,
         COUNT(CASE
-            WHEN review_status = 'REVISION_REQUIRED'
+            WHEN latest.review_status = 'REVISION_REQUIRED'
             THEN 1
         END) AS revision_count
-    FROM task_submissions
+    FROM task_submissions latest
+    INNER JOIN (
+        SELECT assignment_id, MAX(attempt_number) AS latest_attempt
+        FROM task_submissions
+        GROUP BY assignment_id
+    ) latest_attempts
+        ON latest_attempts.assignment_id = latest.assignment_id
+       AND latest_attempts.latest_attempt = latest.attempt_number
 ") ?: ['total_submissions' => 0, 'pending_count' => 0, 'approved_count' => 0, 'revision_count' => 0];
 
 // 3. Search and Filter Criteria
