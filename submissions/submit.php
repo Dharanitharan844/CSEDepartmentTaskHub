@@ -78,6 +78,14 @@ $previousSubmissions = db_fetch_all("
 $latestSubmission = $previousSubmissions[0] ?? null;
 $nextAttemptNumber = $latestSubmission ? ((int)$latestSubmission['attempt_number'] + 1) : 1;
 
+// Fetch Task Guidelines / Attached Analysis Sheets (uploaded by HOD during task creation)
+$taskGuidelineAttachments = db_fetch_all("
+    SELECT * 
+    FROM task_attachments 
+    WHERE task_id = :tid AND submission_id IS NULL 
+    ORDER BY id ASC
+", [':tid' => (int)$assignment['task_id']]);
+
 // Guard against duplicate submission when already under review or approved
 if ($latestSubmission) {
     if ($latestSubmission['review_status'] === 'PENDING_REVIEW') {
@@ -483,6 +491,48 @@ require_once dirname(__DIR__) . '/includes/header.php';
                 </div>
             </div>
         </div>
+
+        <!-- Attached Analysis Sheet / Guideline Materials -->
+        <?php if (!empty($taskGuidelineAttachments)): ?>
+            <div class="card border-0 shadow-sm rounded-3 mb-4 bg-white overflow-hidden border-start border-4 border-success">
+                <div class="card-body p-4">
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-3 bg-success-subtle text-success p-3 fs-3 d-flex align-items-center justify-content-center">
+                                <i class="bi bi-file-earmark-excel"></i>
+                            </div>
+                            <div>
+                                <h6 class="fw-bold text-dark mb-1">Attached Analysis Sheet / Reference Spreadsheet</h6>
+                                <p class="text-secondary small mb-2">
+                                    The HOD has attached an analysis sheet for this deliverable. Download and complete the spreadsheet, then attach your completed document in the form below.
+                                </p>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <?php foreach ($taskGuidelineAttachments as $att): ?>
+                                        <?php 
+                                            $ext = strtolower(pathinfo($att['original_name'], PATHINFO_EXTENSION));
+                                            $isXls = in_array($ext, ['xlsx', 'xls', 'csv'], true);
+                                        ?>
+                                        <span class="badge bg-light text-dark border p-2 d-inline-flex align-items-center gap-2">
+                                            <i class="bi <?= $isXls ? 'bi-file-earmark-spreadsheet text-success' : 'bi-paperclip text-primary' ?>"></i>
+                                            <strong><?= e($att['original_name']) ?></strong>
+                                            <span class="text-muted small">(<?= format_file_size((int)$att['file_size']) ?>)</span>
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <?php foreach ($taskGuidelineAttachments as $att): ?>
+                                <a href="<?= base_url('submissions/download.php?id=' . (int)$att['id']) ?>" class="btn btn-success fw-semibold px-3 py-2 d-inline-flex align-items-center gap-2 shadow-sm">
+                                    <i class="bi bi-cloud-arrow-down-fill fs-5"></i>
+                                    <span>Download Analysis Sheet</span>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <!-- Validation Errors Display -->
         <?php if (!empty($errors)): ?>

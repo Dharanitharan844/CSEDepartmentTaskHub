@@ -227,9 +227,13 @@ require_once dirname(__DIR__) . '/includes/header.php';
                                 </h6>
                                 <div class="list-group list-group-flush border rounded-3 overflow-hidden">
                                     <?php foreach ($guidelineFiles as $gFile): ?>
+                                        <?php 
+                                            $gExt = strtolower(pathinfo($gFile['original_name'], PATHINFO_EXTENSION));
+                                            $isSpreadsheet = in_array($gExt, ['xlsx', 'xls', 'csv'], true);
+                                        ?>
                                         <div class="list-group-item d-flex align-items-center justify-content-between p-3 bg-white">
                                             <div class="d-flex align-items-center gap-3">
-                                                <i class="bi bi-file-earmark-text fs-3 text-primary"></i>
+                                                <i class="bi <?= $isSpreadsheet ? 'bi-file-earmark-excel-fill text-success' : 'bi-file-earmark-text text-primary' ?> fs-3"></i>
                                                 <div>
                                                     <div class="fw-semibold text-dark"><?= e($gFile['original_name']) ?></div>
                                                     <small class="text-muted">
@@ -237,8 +241,9 @@ require_once dirname(__DIR__) . '/includes/header.php';
                                                     </small>
                                                 </div>
                                             </div>
-                                            <a href="<?= base_url('submissions/download.php?id=' . $gFile['id']) ?>" class="btn btn-sm btn-outline-primary">
-                                                <i class="bi bi-download me-1"></i> Download
+                                            <a href="<?= base_url('submissions/download.php?id=' . $gFile['id']) ?>" class="btn btn-sm <?= $isSpreadsheet ? 'btn-success fw-semibold' : 'btn-outline-primary' ?> d-inline-flex align-items-center gap-1">
+                                                <i class="bi <?= $isSpreadsheet ? 'bi-cloud-arrow-down-fill' : 'bi-download' ?>"></i>
+                                                <?= $isSpreadsheet ? 'Download Analysis Sheet' : 'Download' ?>
                                             </a>
                                         </div>
                                     <?php endforeach; ?>

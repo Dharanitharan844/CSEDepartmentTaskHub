@@ -118,6 +118,13 @@ $taskTemplates = [
         'priority' => 'medium',
         'description' =>
             'Prepare comprehensive semester end examination result analysis, course-wise pass percentages, arrears summary, and action plan for improvement.'
+    ],
+    'attendance' => [
+        'title' => 'MONTHLY ATTENDANCE',
+        'category' => 'Student Affairs',
+        'priority' => 'medium',
+        'description' =>
+            'Prepare a monthly attendance analysis, including student attendance percentages, students below 75%, attendance shortages, and required follow-up actions.'
     ]
 ];
 
@@ -197,6 +204,14 @@ $categories = [
    DEFAULT FORM VALUES
 ============================================ */
 
+$months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+$defaultReportingMonth = date('F');
+$defaultReportingYear = (int) date('Y');
+
 $errors = [];
 
 $formData = [
@@ -213,7 +228,11 @@ $formData = [
     'remarks' => '',
     'target_sections' => [],
     'target_semesters' => [],
-    'target_semester_sections' => []
+    'target_semester_sections' => [],
+    'reporting_month' => $defaultReportingMonth,
+    'reporting_year' => $defaultReportingYear,
+    'target_attendance_sections' => [],
+    'attached_sheet_name' => ''
 ];
 
 /* ============================================
@@ -355,6 +374,92 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $targetSemesterSections
     );
 
+    /* Target years and sections (Monthly Attendance) */
+
+    $rawAttendanceSections = $_POST['target_attendance_sections'] ?? [];
+
+    if (!is_array($rawAttendanceSections)) {
+        $rawAttendanceSections = [];
+    }
+
+    $targetAttendanceSections = [];
+
+    foreach ($rawAttendanceSections as $value) {
+        if (
+            is_string($value) &&
+            isset($validSections[$value])
+        ) {
+            $targetAttendanceSections[$value] = $value;
+        }
+    }
+
+    $targetAttendanceSections = array_values(
+        $targetAttendanceSections
+    );
+
+    $reportingMonth = sanitize_input(
+        $_POST['reporting_month'] ?? ''
+    );
+
+    $reportingYear = (int) (
+        $_POST['reporting_year'] ?? 0
+    );
+
+    /* Upload Analysis Sheet (Optional) */
+
+    $uploadedSheet = null;
+
+    if (
+        isset($_FILES['attendance_analysis_sheet']) &&
+        $_FILES['attendance_analysis_sheet']['error'] !== UPLOAD_ERR_NO_FILE
+    ) {
+        $fileError = $_FILES['attendance_analysis_sheet']['error'];
+
+        if ($fileError !== UPLOAD_ERR_OK) {
+            $errors[] = 'Analysis sheet upload failed with error code: ' . $fileError;
+        } else {
+            $fileSize = (int) $_FILES['attendance_analysis_sheet']['size'];
+            $origFileName = basename($_FILES['attendance_analysis_sheet']['name']);
+            $fileExt = strtolower(pathinfo($origFileName, PATHINFO_EXTENSION));
+            $tmpPath = $_FILES['attendance_analysis_sheet']['tmp_name'];
+
+            // 10 MB limit
+            $maxFileSize = 10 * 1024 * 1024;
+            if ($fileSize > $maxFileSize) {
+                $errors[] = 'The uploaded analysis sheet exceeds the 10 MB limit (' . format_file_size($fileSize) . ').';
+            }
+
+            $allowedExtensions = ['xlsx', 'xls', 'csv'];
+            if (!in_array($fileExt, $allowedExtensions, true)) {
+                $errors[] = 'Invalid file type for analysis sheet. Only .xlsx, .xls, and .csv files are allowed.';
+            }
+
+            if (empty($errors) && is_uploaded_file($tmpPath)) {
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
+                $mimeType = $finfo->file($tmpPath) ?: 'application/octet-stream';
+
+                // Disallow executable MIME types
+                $blockedMimes = [
+                    'application/x-php', 'text/x-php', 'text/php',
+                    'application/x-executable', 'application/x-msdownload',
+                    'application/x-sh', 'application/javascript', 'text/javascript',
+                    'text/html'
+                ];
+                if (in_array(strtolower($mimeType), $blockedMimes, true)) {
+                    $errors[] = 'Security verification failed: executable or unsafe file uploaded.';
+                }
+
+                $uploadedSheet = [
+                    'tmp_path'      => $tmpPath,
+                    'original_name' => $origFileName,
+                    'extension'     => $fileExt,
+                    'file_size'     => $fileSize,
+                    'mime_type'     => $mimeType
+                ];
+            }
+        }
+    }
+
     /* Preserve form values */
 
     $formData = [
@@ -368,7 +473,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'remarks' => $remarks,
         'target_sections' => $targetSections,
         'target_semesters' => $targetSemesters,
-        'target_semester_sections' => $targetSemesterSections
+        'target_semester_sections' => $targetSemesterSections,
+        'reporting_month' => $reportingMonth ?: $defaultReportingMonth,
+        'reporting_year' => $reportingYear ?: $defaultReportingYear,
+        'target_attendance_sections' => $targetAttendanceSections,
+        'attached_sheet_name' => $uploadedSheet ? $uploadedSheet['original_name'] : ''
     ];
 
     /* ========================================
@@ -418,6 +527,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ) {
         $errors[] =
             'Select at least one semester or section for SEMESTER ANALYSIS.';
+    }
+
+    /* Monthly Attendance requires at least one year and section */
+
+    if (
+        strcasecmp($title, 'MONTHLY ATTENDANCE') === 0 &&
+        empty($targetAttendanceSections)
+    ) {
+        $errors[] =
+            'Select at least one year and section for MONTHLY ATTENDANCE.';
+    }
+
+    if (strcasecmp($title, 'MONTHLY ATTENDANCE') === 0) {
+        if ($reportingMonth === '' || !in_array($reportingMonth, $months, true)) {
+            $errors[] = 'Select a valid reporting month for MONTHLY ATTENDANCE.';
+        }
+        if ($reportingYear < 2020 || $reportingYear > 2050) {
+            $errors[] = 'Select a valid reporting year for MONTHLY ATTENDANCE.';
+        }
     }
 
     /* Validate deadline */
@@ -550,11 +678,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $semesterScopeSummary = implode(' | ', $semesterSummaryParts);
 
-    /* Save year/section/semester in task description */
+    $attendanceSectionLabels = array_map(
+        static fn(string $v): string =>
+            $validSections[$v] ?? $v,
+        $targetAttendanceSections
+    );
+
+    $attendanceSummaryParts = [];
+    if ($reportingMonth !== '' && $reportingYear > 0) {
+        $attendanceSummaryParts[] = 'Reporting Period: ' . $reportingMonth . ' ' . $reportingYear;
+    }
+    if (!empty($attendanceSectionLabels)) {
+        $attendanceSummaryParts[] = 'Classes: ' . implode(', ', $attendanceSectionLabels);
+    }
+    if ($uploadedSheet !== null) {
+        $attendanceSummaryParts[] = 'Attached Analysis Sheet: ' . $uploadedSheet['original_name'];
+    }
+    $attendanceScopeSummary = implode(' | ', $attendanceSummaryParts);
+
+    /* Save year/section/semester/attendance in task description */
 
     $descriptionToSave = $description;
 
-    if ($sectionSummary !== '' && strcasecmp($title, 'SEMESTER ANALYSIS') !== 0) {
+    if ($sectionSummary !== '' && strcasecmp($title, 'SEMESTER ANALYSIS') !== 0 && strcasecmp($title, 'MONTHLY ATTENDANCE') !== 0) {
 
         $descriptionToSave .=
             ($descriptionToSave !== '' ? "\n\n" : '') .
@@ -568,6 +714,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ($descriptionToSave !== '' ? "\n\n" : '') .
             'Semester Analysis Scope: ' .
             $semesterScopeSummary;
+    }
+
+    if (strcasecmp($title, 'MONTHLY ATTENDANCE') === 0 || $attendanceScopeSummary !== '') {
+
+        $descriptionToSave .=
+            ($descriptionToSave !== '' ? "\n\n" : '') .
+            'Monthly Attendance Scope: ' .
+            $attendanceScopeSummary;
     }
 
     /* ========================================
@@ -623,6 +777,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $taskId = (int) $pdo->lastInsertId();
 
+            /* Save uploaded analysis sheet (Monthly Attendance) */
+
+            if ($uploadedSheet !== null) {
+
+                $tasksUploadDir = UPLOADS_PATH . DIRECTORY_SEPARATOR . 'tasks';
+
+                if (!is_dir($tasksUploadDir)) {
+                    mkdir($tasksUploadDir, 0755, true);
+                }
+
+                $randomHex = bin2hex(random_bytes(8));
+                $safeFileName = sprintf(
+                    'att_sheet_%d_%s_%s.%s',
+                    $taskId,
+                    time(),
+                    $randomHex,
+                    $uploadedSheet['extension']
+                );
+                $destPath = $tasksUploadDir . DIRECTORY_SEPARATOR . $safeFileName;
+                $relativeFilePath = 'tasks/' . $safeFileName;
+
+                if (!move_uploaded_file($uploadedSheet['tmp_path'], $destPath)) {
+                    throw new RuntimeException("Failed to save uploaded analysis sheet on server disk.");
+                }
+
+                $attachStmt = $pdo->prepare("
+                    INSERT INTO task_attachments (
+                        task_id,
+                        submission_id,
+                        uploaded_by,
+                        file_name,
+                        original_name,
+                        file_path,
+                        file_size,
+                        mime_type,
+                        created_at
+                    ) VALUES (
+                        :task_id,
+                        NULL,
+                        :uploaded_by,
+                        :file_name,
+                        :original_name,
+                        :file_path,
+                        :file_size,
+                        :mime_type,
+                        NOW()
+                    )
+                ");
+
+                $attachStmt->execute([
+                    ':task_id'       => $taskId,
+                    ':uploaded_by'   => $userId,
+                    ':file_name'     => $safeFileName,
+                    ':original_name' => $uploadedSheet['original_name'],
+                    ':file_path'     => $relativeFilePath,
+                    ':file_size'     => $uploadedSheet['file_size'],
+                    ':mime_type'     => $uploadedSheet['mime_type']
+                ]);
+            }
+
             /* Insert faculty assignments */
 
             $assignStmt = $pdo->prepare("
@@ -673,7 +887,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'faculty_count' => count($facultyIds),
                     'target_sections' => $sectionLabels,
                     'target_semesters' => $semesterLabels,
-                    'target_semester_sections' => $semesterSectionLabels
+                    'target_semester_sections' => $semesterSectionLabels,
+                    'target_attendance_sections' => $attendanceSectionLabels,
+                    'reporting_month' => $reportingMonth,
+                    'reporting_year' => $reportingYear,
+                    'has_analysis_sheet' => ($uploadedSheet !== null)
                 ],
                 $userId
             );
@@ -719,11 +937,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $assignment['assignment_id'];
 
                 $scopeNotification = '';
-                if ($sectionSummary !== '' && strcasecmp($title, 'SEMESTER ANALYSIS') !== 0) {
+                if ($sectionSummary !== '' && strcasecmp($title, 'SEMESTER ANALYSIS') !== 0 && strcasecmp($title, 'MONTHLY ATTENDANCE') !== 0) {
                     $scopeNotification .= '. Target Classes: ' . $sectionSummary;
                 }
                 if ($semesterScopeSummary !== '') {
                     $scopeNotification .= '. Semester Scope: ' . $semesterScopeSummary;
+                }
+                if (strcasecmp($title, 'MONTHLY ATTENDANCE') === 0 || $attendanceScopeSummary !== '') {
+                    $scopeNotification .= '. Attendance Scope: ' . $attendanceScopeSummary;
+                    if ($uploadedSheet !== null) {
+                        $scopeNotification .= ' (Analysis sheet attached for completion: ' . $uploadedSheet['original_name'] . ')';
+                    }
                 }
 
                 $message =
@@ -1018,6 +1242,24 @@ require_once dirname(__DIR__) .
     color: #b8c9e1 !important;
 }
 
+/* Monthly Attendance File Upload Box */
+.attendance-file-box {
+    background: #081624 !important;
+    border: 1.5px dashed #243c53 !important;
+    border-radius: 12px;
+    transition: all 0.2s ease-in-out;
+}
+
+.attendance-file-box:hover {
+    border-color: #10b981 !important;
+    background: rgba(16, 185, 129, 0.04) !important;
+}
+
+.attendance-file-preview-card {
+    background: #0b1c2c !important;
+    border: 1px solid #10b981 !important;
+}
+
 @media (max-width: 600px) {
     #form-assign-task .assign-panel {
         padding: 14px;
@@ -1129,6 +1371,7 @@ require_once dirname(__DIR__) .
                     id="form-assign-task"
                     action="<?= base_url('tasks/assign.php') ?>"
                     method="POST"
+                    enctype="multipart/form-data"
                 >
 
                     <?= csrf_field() ?>
@@ -1157,7 +1400,7 @@ require_once dirname(__DIR__) .
                                 $taskTemplates as $key => $template
                             ): ?>
 
-                                <div class="col-md-6">
+                                <div class="col-md-4">
 
                                     <button
                                         type="button"
@@ -1347,7 +1590,8 @@ require_once dirname(__DIR__) .
 
                                 <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
 
-                                    <span class="badge bg-purple-subtle text-purple-light px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5">
+                                    <span class="badge px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5"
+      style="background-color: #43316e !important; color: #ffffff !important;">
 
                                         <i class="bi bi-mortarboard-fill"></i>
 
@@ -1486,6 +1730,99 @@ require_once dirname(__DIR__) .
                                     <i class="bi bi-pencil-square"></i>
 
                                     <span>Edit Selection</span>
+
+                                </button>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- ====================================
+                         SELECTED MONTHLY ATTENDANCE COMPACT SUMMARY
+                         Visible when attendance scope is selected
+                    ==================================== -->
+
+                    <div
+                        id="selected-attendance-summary-panel"
+                        class="assign-panel selected-sections-summary mb-3 <?= (empty($formData['target_attendance_sections']) && (empty($formData['title']) || strcasecmp($formData['title'], 'MONTHLY ATTENDANCE') !== 0)) ? 'd-none' : '' ?>"
+                    >
+
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+
+                            <div>
+
+                                <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+
+                                    <span class="badge bg-purple-subtle text-purple-light px-3 py-1.5 fw-semibold d-inline-flex align-items-center gap-1.5">
+
+                                        <i class="bi bi-calendar-check-fill"></i>
+
+                                        Reporting Period: <span id="summary-attendance-period"><?= e($formData['reporting_month'] . ' ' . $formData['reporting_year']) ?></span>
+
+                                    </span>
+
+                                    <span class="badge px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1"
+      style="background-color: #334155 !important; color: #ffffff !important;">
+                                        <i class="bi bi-mortarboard-fill"></i>
+
+                                        Classes: <span id="summary-attendance-section-count"><?= count($formData['target_attendance_sections']) ?></span> selected
+
+                                    </span>
+
+                                    <span id="summary-attendance-sheet-badge"
+      class="badge px-2.5 py-1.5 fw-semibold d-inline-flex align-items-center gap-1 <?= empty($formData['attached_sheet_name']) ? 'd-none' : '' ?>"
+      style="background-color: #166534 !important; color: #ffffff !important;">
+
+                                        <i class="bi bi-file-earmark-excel-fill"></i>
+
+                                        <span id="summary-attendance-sheet-text"><?= e($formData['attached_sheet_name']) ?></span>
+
+                                    </span>
+
+                                    <span class="small"
+      style="color: #dbeafe !important;">
+
+    Attached to Monthly Attendance
+
+</span>
+
+                                </div>
+
+                                <div id="summary-attendance-badges-container" class="d-flex flex-wrap gap-2 mt-2">
+
+                                    <?php foreach ($formData['target_attendance_sections'] as $secKey): ?>
+
+                                        <?php if (isset($validSections[$secKey])): ?>
+
+                                            <span class="section-chip">
+
+                                                <i class="bi bi-mortarboard text-purple-light"></i>
+
+                                                <?= e($validSections[$secKey]) ?>
+
+                                            </span>
+
+                                        <?php endif; ?>
+
+                                    <?php endforeach; ?>
+
+                                </div>
+
+                            </div>
+
+                            <div>
+
+                                <button
+                                    type="button"
+                                    id="btn-edit-attendance"
+                                    class="btn btn-sm btn-outline-purple d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"
+                                >
+
+                                    <i class="bi bi-pencil-square"></i>
+
+                                    <span>Edit Attendance</span>
 
                                 </button>
 
@@ -2320,6 +2657,436 @@ require_once dirname(__DIR__) .
 
                     </div>
 
+                    <!-- ====================================
+                         MONTHLY ATTENDANCE POPUP MODAL
+                    ==================================== -->
+
+                    <div
+                        class="modal fade"
+                        id="monthlyAttendanceModal"
+                        tabindex="-1"
+                        aria-labelledby="monthlyAttendanceModalLabel"
+                        aria-hidden="true"
+                    >
+
+                        <div class="modal-dialog modal-dialog-centered modal-lg">
+
+                            <div class="modal-content iat-modal-content">
+
+                                <!-- Modal Header -->
+                                <div class="modal-header">
+
+                                    <div class="d-flex align-items-center gap-3">
+
+                                        <span class="iat-modal-icon d-inline-flex align-items-center justify-content-center">
+
+                                            <i class="bi bi-calendar-check-fill"></i>
+
+                                        </span>
+
+                                        <div>
+
+                                            <h5 class="modal-title fw-bold text-white mb-0" id="monthlyAttendanceModalLabel">
+
+                                                Monthly Attendance Configuration
+
+                                            </h5>
+
+                                            <p class="text-secondary small mb-0">
+
+                                                Configure reporting period, select target classes, and attach an analysis sheet
+
+                                            </p>
+
+                                        </div>
+
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        class="btn-close btn-close-white"
+                                        data-bs-dismiss="modal"
+                                        aria-label="Close"
+                                        id="btn-att-modal-close-x"
+                                    ></button>
+
+                                </div>
+
+                                <!-- Modal Body -->
+                                <div class="modal-body p-4">
+
+                                    <!-- 1. Reporting Period: Month & Year -->
+                                    <div class="mb-4 p-3 rounded-3 iat-modal-toolbar">
+
+                                        <div class="d-flex align-items-center gap-2 mb-2">
+
+                                            <i class="bi bi-calendar3 text-purple-light fs-5"></i>
+
+                                            <strong class="text-white fs-6">Reporting Period</strong>
+
+                                            <span class="badge bg-secondary-subtle text-secondary small ms-auto">Attendance Period</span>
+
+                                        </div>
+
+                                        <div class="row g-3">
+
+                                            <div class="col-md-7">
+
+                                                <label for="reporting_month" class="form-label text-secondary small fw-semibold">
+
+                                                    Reporting Month <span class="text-danger">*</span>
+
+                                                </label>
+
+                                                <select
+                                                    id="reporting_month"
+                                                    name="reporting_month"
+                                                    class="form-select bg-dark text-white border-secondary"
+                                                >
+
+                                                    <?php foreach ($months as $m): ?>
+
+                                                        <option
+                                                            value="<?= e($m) ?>"
+                                                            <?= $formData['reporting_month'] === $m ? 'selected' : '' ?>
+                                                        >
+
+                                                            <?= e($m) ?>
+
+                                                        </option>
+
+                                                    <?php endforeach; ?>
+
+                                                </select>
+
+                                            </div>
+
+                                            <div class="col-md-5">
+
+                                                <label for="reporting_year" class="form-label text-secondary small fw-semibold">
+
+                                                    Calendar Year <span class="text-danger">*</span>
+
+                                                </label>
+
+                                                <select
+                                                    id="reporting_year"
+                                                    name="reporting_year"
+                                                    class="form-select bg-dark text-white border-secondary"
+                                                >
+
+                                                    <?php 
+                                                        $baseYear = (int)date('Y');
+                                                        for ($y = $baseYear - 1; $y <= $baseYear + 3; $y++): 
+                                                    ?>
+
+                                                        <option
+                                                            value="<?= $y ?>"
+                                                            <?= (int)$formData['reporting_year'] === $y ? 'selected' : '' ?>
+                                                        >
+
+                                                            <?= $y ?>
+
+                                                        </option>
+
+                                                    <?php endfor; ?>
+
+                                                </select>
+
+                                            </div>
+
+                                        </div>
+
+                                    </div>
+
+                                    <!-- 2. Student Years and Sections -->
+                                    <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3 p-2.5 rounded-3 iat-modal-toolbar">
+
+                                        <div class="d-flex align-items-center gap-2">
+
+                                            <span class="badge bg-purple-subtle text-purple-light fw-bold px-2.5 py-1.5">
+
+                                                <span id="att-modal-counter">0</span> of 12 Selected
+
+                                            </span>
+
+                                            <span class="text-secondary small d-none d-sm-inline">
+
+                                                Select target years and sections
+
+                                            </span>
+
+                                        </div>
+
+                                        <div class="d-flex align-items-center gap-2">
+
+                                            <button
+                                                type="button"
+                                                class="btn btn-xs btn-outline-purple"
+                                                id="att-modal-select-all"
+                                            >
+
+                                                <i class="bi bi-check-all me-1"></i>Select All
+
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                class="btn btn-xs btn-outline-secondary text-secondary"
+                                                id="att-modal-clear-all"
+                                            >
+
+                                                <i class="bi bi-x-circle me-1"></i>Clear
+
+                                            </button>
+
+                                        </div>
+
+                                    </div>
+
+                                    <!-- 4 Year Cards Grid -->
+                                    <div class="row g-3">
+
+                                        <?php foreach ($yearSections as $year => $sections): ?>
+
+                                            <div class="col-md-6">
+
+                                                <div class="iat-modal-year-card">
+
+                                                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 pb-2 border-bottom border-secondary-subtle">
+
+                                                        <div class="d-flex align-items-center gap-2">
+
+                                                            <i class="bi bi-mortarboard-fill text-purple-light"></i>
+
+                                                            <strong class="text-white fs-6">
+
+                                                                <?= e($year) ?>
+
+                                                            </strong>
+
+                                                        </div>
+
+                                                        <button
+                                                            type="button"
+                                                            class="btn btn-xs btn-outline-purple att-year-select-btn"
+                                                            data-year="<?= e($year) ?>"
+                                                        >
+
+                                                            Select Year
+
+                                                        </button>
+
+                                                    </div>
+
+                                                    <div class="d-flex flex-wrap gap-2 pt-1">
+
+                                                        <?php foreach ($sections as $section): ?>
+
+                                                            <?php
+                                                                $value = $year . ':' . $section;
+                                                                $checkboxId = 'att-modal-sec-' . md5($value);
+                                                                $isChecked = in_array(
+                                                                    $value,
+                                                                    $formData['target_attendance_sections'],
+                                                                    true
+                                                                );
+                                                            ?>
+
+                                                            <label
+                                                                class="section-toggle-label <?= $isChecked ? 'is-checked' : '' ?>"
+                                                                for="<?= e($checkboxId) ?>"
+                                                            >
+
+                                                                <input
+                                                                    type="checkbox"
+                                                                    class="attendance-modal-check"
+                                                                    name="target_attendance_sections[]"
+                                                                    id="<?= e($checkboxId) ?>"
+                                                                    value="<?= e($value) ?>"
+                                                                    data-year="<?= e($year) ?>"
+                                                                    data-section="<?= e($section) ?>"
+                                                                    data-label="<?= e($validSections[$value]) ?>"
+                                                                    <?= $isChecked ? 'checked' : '' ?>
+                                                                >
+
+                                                                <span>Section <?= e($section) ?></span>
+
+                                                            </label>
+
+                                                        <?php endforeach; ?>
+
+                                                    </div>
+
+                                                </div>
+
+                                            </div>
+
+                                        <?php endforeach; ?>
+
+                                    </div>
+
+                                    <!-- 3. Upload Analysis Sheet (Optional) -->
+                                    <div class="mt-4 pt-3 border-top border-secondary-subtle">
+
+                                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+
+                                            <label class="form-label fw-bold text-white mb-0 d-flex align-items-center gap-2">
+
+                                                <i class="bi bi-file-earmark-spreadsheet text-success fs-5"></i>
+
+                                                Upload Analysis Sheet <span class="text-secondary fw-normal small">(Optional)</span>
+
+                                            </label>
+
+                                            <span class="badge bg-secondary-subtle text-secondary small">
+
+                                                Max 10 MB &bull; .xlsx, .xls, .csv
+
+                                            </span>
+
+                                        </div>
+
+                                        <p class="text-secondary small mb-3">
+
+                                            The HOD can upload an existing spreadsheet for faculty to use when completing the attendance analysis.
+
+                                        </p>
+
+                                        <!-- Dropzone / File Picker Box -->
+                                        <div class="attendance-file-box p-3" id="attendance-file-box">
+
+                                            <!-- Hidden native file input -->
+                                            <input
+                                                type="file"
+                                                id="attendance_analysis_sheet"
+                                                name="attendance_analysis_sheet"
+                                                class="d-none"
+                                                accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+                                            >
+
+                                            <!-- Empty State: Choose File -->
+                                            <div id="attendance-file-empty-state" class="text-center py-2">
+
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-success btn-sm px-3 py-2 fw-semibold d-inline-flex align-items-center gap-2"
+                                                    id="btn-choose-analysis-sheet"
+                                                >
+
+                                                    <i class="bi bi-cloud-arrow-up-fill fs-5"></i>
+
+                                                    <span>Choose Analysis Sheet</span>
+
+                                                </button>
+
+                                                <div class="text-secondary small mt-2">
+
+                                                    Click to select spreadsheet (.xlsx, .xls, .csv up to 10 MB)
+
+                                                </div>
+
+                                            </div>
+
+                                            <!-- Selected File State -->
+                                            <div id="attendance-file-selected-state" class="d-none d-flex align-items-center justify-content-between p-2.5 rounded-3 attendance-file-preview-card">
+
+                                                <div class="d-flex align-items-center gap-3 text-truncate me-2">
+
+                                                    <i class="bi bi-file-earmark-excel-fill text-success fs-3 flex-shrink-0"></i>
+
+                                                    <div class="text-truncate">
+
+                                                        <span id="attendance-filename-preview" class="fw-bold text-white small d-block text-truncate">template.xlsx</span>
+
+                                                        <span id="attendance-filesize-preview" class="text-secondary small">24.5 KB</span>
+
+                                                    </div>
+
+                                                </div>
+
+                                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-light py-1 px-2.5 d-inline-flex align-items-center gap-1"
+                                                        id="btn-replace-analysis-sheet"
+                                                        title="Replace spreadsheet"
+                                                    >
+
+                                                        <i class="bi bi-arrow-repeat"></i> Change
+
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-outline-danger py-1 px-2.5 d-inline-flex align-items-center gap-1"
+                                                        id="btn-remove-analysis-sheet"
+                                                        title="Remove spreadsheet"
+                                                    >
+
+                                                        <i class="bi bi-trash3"></i> Remove
+
+                                                    </button>
+
+                                                </div>
+
+                                            </div>
+
+                                            <div id="attendance-file-error" class="text-danger small mt-2 d-none"></div>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+                                <!-- Modal Footer -->
+                                <div class="modal-footer border-top border-secondary-subtle justify-content-between">
+
+                                    <span class="text-secondary small">
+
+                                        <i class="bi bi-info-circle me-1"></i>
+
+                                        Reporting period and analysis sheet will be attached to the task
+
+                                    </span>
+
+                                    <div class="d-flex gap-2">
+
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline-secondary px-3"
+                                            data-bs-dismiss="modal"
+                                            id="btn-cancel-attendance"
+                                        >
+
+                                            Cancel
+
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            class="btn btn-primary fw-semibold px-4"
+                                            id="btn-apply-attendance"
+                                        >
+
+                                            <i class="bi bi-check-lg me-1"></i>
+
+                                            Apply Selection
+
+                                        </button>
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
                 </form>
 
             </div>
@@ -2464,6 +3231,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (semSummaryPanel) {
             semSummaryPanel.classList.add('d-none');
         }
+        if (attSummaryPanel) {
+            attSummaryPanel.classList.add('d-none');
+        }
         if (sectionModal) {
             sectionModal.show();
         } else if (modalEl && window.bootstrap && window.bootstrap.Modal) {
@@ -2587,6 +3357,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (summaryPanel) {
             summaryPanel.classList.add('d-none');
         }
+        if (attSummaryPanel) {
+            attSummaryPanel.classList.add('d-none');
+        }
         if (semesterModal) {
             semesterModal.show();
         } else if (semModalEl && window.bootstrap && window.bootstrap.Modal) {
@@ -2651,6 +3424,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 tmplTitle.toUpperCase() === 'SEMESTER ANALYSIS'
             ) {
                 openSemPopup();
+            }
+
+            // If MONTHLY ATTENDANCE, open the Monthly Attendance popup
+            if (
+                button.dataset.template === 'attendance' ||
+                tmplTitle.toUpperCase() === 'MONTHLY ATTENDANCE'
+            ) {
+                openAttendancePopup();
             }
 
         });
@@ -2825,6 +3606,357 @@ document.addEventListener('DOMContentLoaded', function () {
     semModalChecks.forEach(updateCheckboxVisual);
     updateSemModalCount();
     renderSemSummary();
+
+    /* ========================================
+       MONTHLY ATTENDANCE MODAL ELEMENTS & CONTROLS
+    ======================================== */
+
+    const attModalEl =
+        document.getElementById('monthlyAttendanceModal');
+
+    let attendanceModal = null;
+
+    if (attModalEl && window.bootstrap && window.bootstrap.Modal) {
+        attendanceModal =
+            window.bootstrap.Modal.getOrCreateInstance(attModalEl);
+    }
+
+    const attModalChecks = Array.from(
+        form.querySelectorAll('.attendance-modal-check')
+    );
+
+    const attModalCounter =
+        document.getElementById('att-modal-counter');
+
+    const attModalSelectAllBtn =
+        document.getElementById('att-modal-select-all');
+
+    const attModalClearAllBtn =
+        document.getElementById('att-modal-clear-all');
+
+    const attYearSelectBtns = Array.from(
+        form.querySelectorAll('.att-year-select-btn')
+    );
+
+    const btnCancelAttendance =
+        document.getElementById('btn-cancel-attendance');
+
+    const btnApplyAttendance =
+        document.getElementById('btn-apply-attendance');
+
+    const attSummaryPanel =
+        document.getElementById('selected-attendance-summary-panel');
+
+    const attSummaryCount =
+        document.getElementById('summary-attendance-section-count');
+
+    const attSummaryPeriod =
+        document.getElementById('summary-attendance-period');
+
+    const attSummaryBadges =
+        document.getElementById('summary-attendance-badges-container');
+
+    const attSummarySheetBadge =
+        document.getElementById('summary-attendance-sheet-badge');
+
+    const attSummarySheetText =
+        document.getElementById('summary-attendance-sheet-text');
+
+    const btnEditAttendance =
+        document.getElementById('btn-edit-attendance');
+
+    const reportingMonthSelect =
+        document.getElementById('reporting_month');
+
+    const reportingYearSelect =
+        document.getElementById('reporting_year');
+
+    // File upload elements
+    const fileInput =
+        document.getElementById('attendance_analysis_sheet');
+
+    const btnChooseSheet =
+        document.getElementById('btn-choose-analysis-sheet');
+
+    const btnReplaceSheet =
+        document.getElementById('btn-replace-analysis-sheet');
+
+    const btnRemoveSheet =
+        document.getElementById('btn-remove-analysis-sheet');
+
+    const fileEmptyState =
+        document.getElementById('attendance-file-empty-state');
+
+    const fileSelectedState =
+        document.getElementById('attendance-file-selected-state');
+
+    const fileNamePreview =
+        document.getElementById('attendance-filename-preview');
+
+    const fileSizePreview =
+        document.getElementById('attendance-filesize-preview');
+
+    const fileErrorEl =
+        document.getElementById('attendance-file-error');
+
+    let appliedAttendanceSelections = attModalChecks
+        .filter(cb => cb.checked)
+        .map(cb => cb.value);
+
+    let appliedAttendanceMonth = reportingMonthSelect ? reportingMonthSelect.value : '';
+    let appliedAttendanceYear = reportingYearSelect ? reportingYearSelect.value : '';
+
+    function formatBytes(bytes, decimals = 1) {
+        if (!+bytes) return '0 Bytes';
+        const k = 1024;
+        const dm = decimals < 0 ? 0 : decimals;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
+    }
+
+    function updateAttModalCount() {
+        if (!attModalCounter) return;
+        const count = attModalChecks.filter(cb => cb.checked).length;
+        attModalCounter.textContent = count;
+    }
+
+    function renderAttendanceSummary() {
+        if (!attSummaryPanel || !attSummaryCount || !attSummaryBadges) return;
+
+        const hasSections = appliedAttendanceSelections.length > 0;
+        const hasPeriod = appliedAttendanceMonth && appliedAttendanceYear;
+        const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
+
+        if (!hasSections && !hasPeriod && !hasFile) {
+            attSummaryPanel.classList.add('d-none');
+            return;
+        }
+
+        attSummaryPanel.classList.remove('d-none');
+
+        if (attSummaryPeriod) {
+            attSummaryPeriod.textContent = (appliedAttendanceMonth + ' ' + appliedAttendanceYear).trim();
+        }
+
+        attSummaryCount.textContent = appliedAttendanceSelections.length;
+        attSummaryBadges.innerHTML = '';
+
+        attModalChecks.forEach(cb => {
+            if (appliedAttendanceSelections.includes(cb.value)) {
+                const labelText = cb.dataset.label || cb.value;
+                const chip = document.createElement('span');
+                chip.className = 'section-chip';
+                chip.innerHTML = '<i class="bi bi-mortarboard text-purple-light"></i> ' + labelText;
+                attSummaryBadges.appendChild(chip);
+            }
+        });
+
+        if (hasFile && fileInput.files[0]) {
+            if (attSummarySheetBadge && attSummarySheetText) {
+                attSummarySheetText.textContent = fileInput.files[0].name;
+                attSummarySheetBadge.classList.remove('d-none');
+            }
+        } else {
+            // Check if server preserved attached_sheet_name in formData
+            const existingSheetText = attSummarySheetText ? attSummarySheetText.textContent.trim() : '';
+            if (attSummarySheetBadge && !existingSheetText) {
+                attSummarySheetBadge.classList.add('d-none');
+            }
+        }
+    }
+
+    function revertAttendanceModalToApplied() {
+        attModalChecks.forEach(cb => {
+            cb.checked = appliedAttendanceSelections.includes(cb.value);
+            updateCheckboxVisual(cb);
+        });
+        if (reportingMonthSelect && appliedAttendanceMonth) {
+            reportingMonthSelect.value = appliedAttendanceMonth;
+        }
+        if (reportingYearSelect && appliedAttendanceYear) {
+            reportingYearSelect.value = appliedAttendanceYear;
+        }
+        updateAttModalCount();
+    }
+
+    function openAttendancePopup() {
+        revertAttendanceModalToApplied();
+        if (summaryPanel) {
+            summaryPanel.classList.add('d-none');
+        }
+        if (semSummaryPanel) {
+            semSummaryPanel.classList.add('d-none');
+        }
+        if (attendanceModal) {
+            attendanceModal.show();
+        } else if (attModalEl && window.bootstrap && window.bootstrap.Modal) {
+            attendanceModal = window.bootstrap.Modal.getOrCreateInstance(attModalEl);
+            attendanceModal.show();
+        }
+    }
+
+    /* File upload handlers */
+
+    function handleFileSelection(file) {
+        if (!file) return;
+
+        const allowedExtensions = ['xlsx', 'xls', 'csv'];
+        const ext = file.name.split('.').pop().toLowerCase();
+        const maxBytes = 10 * 1024 * 1024; // 10 MB
+
+        if (fileErrorEl) {
+            fileErrorEl.classList.add('d-none');
+            fileErrorEl.textContent = '';
+        }
+
+        if (!allowedExtensions.includes(ext)) {
+            if (fileErrorEl) {
+                fileErrorEl.textContent = 'Invalid file type. Please select an Excel (.xlsx, .xls) or CSV file.';
+                fileErrorEl.classList.remove('d-none');
+            }
+            if (fileInput) fileInput.value = '';
+            return;
+        }
+
+        if (file.size > maxBytes) {
+            if (fileErrorEl) {
+                fileErrorEl.textContent = 'File is too large. Maximum allowed size is 10 MB (' + formatBytes(file.size) + ' selected).';
+                fileErrorEl.classList.remove('d-none');
+            }
+            if (fileInput) fileInput.value = '';
+            return;
+        }
+
+        // Valid file selected
+        if (fileNamePreview) fileNamePreview.textContent = file.name;
+        if (fileSizePreview) fileSizePreview.textContent = formatBytes(file.size);
+
+        if (fileEmptyState) fileEmptyState.classList.add('d-none');
+        if (fileSelectedState) fileSelectedState.classList.remove('d-none');
+    }
+
+    if (btnChooseSheet && fileInput) {
+        btnChooseSheet.addEventListener('click', function () {
+            fileInput.click();
+        });
+    }
+
+    if (btnReplaceSheet && fileInput) {
+        btnReplaceSheet.addEventListener('click', function () {
+            fileInput.click();
+        });
+    }
+
+    if (btnRemoveSheet && fileInput) {
+        btnRemoveSheet.addEventListener('click', function () {
+            fileInput.value = '';
+            if (fileEmptyState) fileEmptyState.classList.remove('d-none');
+            if (fileSelectedState) fileSelectedState.classList.add('d-none');
+            if (fileErrorEl) {
+                fileErrorEl.classList.add('d-none');
+                fileErrorEl.textContent = '';
+            }
+            if (attSummarySheetBadge) {
+                attSummarySheetBadge.classList.add('d-none');
+            }
+        });
+    }
+
+    if (fileInput) {
+        fileInput.addEventListener('change', function () {
+            if (fileInput.files && fileInput.files[0]) {
+                handleFileSelection(fileInput.files[0]);
+            }
+        });
+    }
+
+    /* Modal interactions */
+
+    attModalChecks.forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            updateCheckboxVisual(cb);
+            updateAttModalCount();
+        });
+    });
+
+    if (attModalSelectAllBtn) {
+        attModalSelectAllBtn.addEventListener('click', function () {
+            attModalChecks.forEach(function (cb) {
+                cb.checked = true;
+                updateCheckboxVisual(cb);
+            });
+            updateAttModalCount();
+        });
+    }
+
+    if (attModalClearAllBtn) {
+        attModalClearAllBtn.addEventListener('click', function () {
+            attModalChecks.forEach(function (cb) {
+                cb.checked = false;
+                updateCheckboxVisual(cb);
+            });
+            updateAttModalCount();
+        });
+    }
+
+    attYearSelectBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const year = btn.dataset.year;
+            const yearItems = attModalChecks.filter(cb => cb.dataset.year === year);
+            const shouldCheck = yearItems.some(cb => !cb.checked);
+
+            yearItems.forEach(cb => {
+                cb.checked = shouldCheck;
+                updateCheckboxVisual(cb);
+            });
+
+            updateAttModalCount();
+        });
+    });
+
+    if (btnCancelAttendance) {
+        btnCancelAttendance.addEventListener('click', function () {
+            revertAttendanceModalToApplied();
+        });
+    }
+
+    if (attModalEl) {
+        attModalEl.addEventListener('hidden.bs.modal', function () {
+            revertAttendanceModalToApplied();
+        });
+    }
+
+    if (btnApplyAttendance) {
+        btnApplyAttendance.addEventListener('click', function () {
+            appliedAttendanceSelections = attModalChecks
+                .filter(cb => cb.checked)
+                .map(cb => cb.value);
+
+            if (reportingMonthSelect) {
+                appliedAttendanceMonth = reportingMonthSelect.value;
+            }
+            if (reportingYearSelect) {
+                appliedAttendanceYear = reportingYearSelect.value;
+            }
+
+            renderAttendanceSummary();
+
+            if (attendanceModal) {
+                attendanceModal.hide();
+            }
+        });
+    }
+
+    if (btnEditAttendance) {
+        btnEditAttendance.addEventListener('click', function () {
+            openAttendancePopup();
+        });
+    }
+
+    attModalChecks.forEach(updateCheckboxVisual);
+    updateAttModalCount();
+    renderAttendanceSummary();
 
     /* ========================================
        FACULTY FILTERING

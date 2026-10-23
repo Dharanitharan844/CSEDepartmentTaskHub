@@ -66,6 +66,17 @@ $isAuthorized = (
     ((int)$attachment['task_creator_id'] === $userId)
 );
 
+// If not yet authorized, check if current user is an assigned faculty member for this task
+if (!$isAuthorized && !empty($attachment['task_id'])) {
+    $assignedCheck = db_fetch_one(
+        "SELECT 1 FROM task_assignments WHERE task_id = :task_id AND assigned_to = :user_id LIMIT 1",
+        [':task_id' => (int)$attachment['task_id'], ':user_id' => $userId]
+    );
+    if ($assignedCheck) {
+        $isAuthorized = true;
+    }
+}
+
 if (!$isAuthorized) {
     http_response_code(403);
     die('Access Denied. You do not have permission to download this academic deliverable.');
@@ -75,10 +86,13 @@ if (!$isAuthorized) {
 $targetPath = UPLOADS_PATH . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $attachment['file_path']);
 
 if (!file_exists($targetPath)) {
-    // Fallback: check directly in submissions folder
-    $fallbackPath = UPLOADS_PATH . DIRECTORY_SEPARATOR . 'submissions' . DIRECTORY_SEPARATOR . $attachment['file_name'];
-    if (file_exists($fallbackPath)) {
-        $targetPath = $fallbackPath;
+    // Fallback: check directly in tasks or submissions folder
+    $fallbackTasks = UPLOADS_PATH . DIRECTORY_SEPARATOR . 'tasks' . DIRECTORY_SEPARATOR . $attachment['file_name'];
+    $fallbackSubmissions = UPLOADS_PATH . DIRECTORY_SEPARATOR . 'submissions' . DIRECTORY_SEPARATOR . $attachment['file_name'];
+    if (file_exists($fallbackTasks)) {
+        $targetPath = $fallbackTasks;
+    } elseif (file_exists($fallbackSubmissions)) {
+        $targetPath = $fallbackSubmissions;
     } else {
         http_response_code(404);
         die('The requested file artifact could not be located on the storage server.');

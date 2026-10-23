@@ -259,6 +259,19 @@ function format_date(?string $date, string $format = 'M d, Y'): string
 }
 
 /**
+ * Format bytes to human-readable format (B, KB, MB, GB)
+ */
+function format_file_size(int $bytes): string
+{
+    if ($bytes <= 0) {
+        return '0 B';
+    }
+    $units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    $i = (int) floor(log($bytes, 1024));
+    return round($bytes / pow(1024, $i), 1) . ' ' . ($units[$i] ?? 'B');
+}
+
+/**
  * Returns human-friendly relative time (e.g. "2 hours ago", "in 3 days")
  */
 function time_ago(?string $datetime): string
